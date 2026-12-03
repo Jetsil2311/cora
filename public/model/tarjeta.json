@@ -1,0 +1,41 @@
+{
+  "nombre": "cora-mobilenetv2-a035-96",
+  "version": null,
+  "estado": "pendiente",
+  "fecha": null,
+  "clases": ["organico", "inorganico", "vacio"],
+  "normalizacion_incluida": true,
+  "entrada": { "alto": 96, "ancho": 96, "canales": 3 },
+  "arquitectura": {
+    "base": "MobileNetV2",
+    "alpha": 0.35,
+    "pesos": "ImageNet",
+    "dropout": 0.2,
+    "salidas": 3
+  },
+  "entrenamiento": {
+    "fase1": { "epocas": "10", "tasa": 0.001, "detalle": "base congelada, solo la cabeza" },
+    "fase2": { "epocas": "10–15", "tasa": 0.00001, "detalle": "se descongelan las últimas ~30 capas" }
+  },
+  "datos": {
+    "medido": false,
+    "publico": {
+      "nombre": "Waste Classification Data (Kaggle, Sashaank Sekar)",
+      "por_clase": { "organico": 3000, "inorganico": 3000, "vacio": 0 }
+    },
+    "objetos": { "organico": 30, "inorganico": 30, "vacio": 0 },
+    "propias_entrenar": { "organico": 120, "inorganico": 120, "vacio": 120 },
+    "propias_probar": { "organico": 60, "inorganico": 60, "vacio": 30 }
+  },
+  "prueba_objetos_nuevos": {
+    "fotos": null,
+    "precision": null,
+    "inorganico_como_organico": null,
+    "por_clase": { "organico": null, "inorganico": null, "vacio": null },
+    "matriz": null
+  },
+  "validacion": { "precision": null },
+  "tamano_kb": { "tfjs": null, "tflite_int8": null },
+  "latencia_ms": { "mediana": null, "equipo": null },
+  "paridad": { "max_diferencia_colab_sitio": null, "precision_int8": null }
+}

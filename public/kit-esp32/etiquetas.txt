@@ -1,0 +1,3 @@
+organico
+inorganico
+vacio

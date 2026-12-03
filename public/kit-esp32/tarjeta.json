@@ -1,0 +1,22 @@
+{
+  "nombre": "cora-mobilenetv2-a035-96-int8",
+  "version": null,
+  "probado_en_placa": false,
+  "clases": ["organico", "inorganico", "vacio"],
+  "entrada": {
+    "forma": [1, 96, 96, 3],
+    "tipo": "uint8",
+    "rango": [0, 255],
+    "normalizacion_incluida": true,
+    "recorte": "cuadrado centrado en la placa, reducido a 96x96"
+  },
+  "salida": { "forma": [1, 3], "tipo": "uint8", "significado": "probabilidades en el orden de clases" },
+  "arquitectura": "MobileNetV2 alpha 0.35, pesos ImageNet, pooling global, dropout 0.2, densa 3",
+  "cuantizacion": "enteros completos de 8 bits, ~200 fotos como conjunto representativo",
+  "precision_int8_objetos_nuevos": null,
+  "tamano_kb": null,
+  "area_tensores_kb": null,
+  "latencia_ms": null,
+  "biblioteca": "TensorFlowLite_ESP32 1.0.0",
+  "paquete_placas": "esp32 de Espressif 2.0.17"
+}

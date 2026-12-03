@@ -1,0 +1,218 @@
+@import "tailwindcss";
+
+/*
+ * cora · neumorfismo plano
+ * Este archivo es el ÚNICO lugar con valores de color crudos. Los componentes
+ * solo usan tokens (bg-surface, text-ink, shadow-raised…).
+ *
+ * Una sola superficie plana para la página y todos los componentes. La
+ * profundidad sale solo de dos sombras suaves de una capa cada una: luz arriba
+ * a la izquierda, sombra abajo a la derecha. El acento aparece solo en estados
+ * activos («encendido») como relleno plano, y en detalles pequeños.
+ */
+
+@theme static {
+  --color-*: initial;
+  --shadow-*: initial;
+  --inset-shadow-*: initial;
+  --drop-shadow-*: initial;
+  --text-shadow-*: initial;
+
+  --color-surface: oklch(0.95 0.03 38);
+  --color-shine: oklch(0.995 0.008 50);
+  --color-shade: oklch(0.78 0.07 30);
+  --color-shade-soft: color-mix(in oklab, var(--color-shade) 55%, transparent);
+  --color-accent: oklch(0.7 0.16 32);
+  --color-ink: oklch(0.38 0.07 28); /* 8.9:1 sobre surface */
+  --color-ink-soft: oklch(0.5 0.06 30); /* 5.3:1 sobre surface */
+  --color-organic: oklch(0.72 0.15 150);
+  --color-inorganic: oklch(0.7 0.12 240);
+  --color-warn: oklch(0.8 0.15 85);
+
+  /*
+   * Dos tonos derivados del acento, solo por contraste (WCAG AA):
+   * el acento puro como texto da 2.4:1 sobre surface, y la tinta da 3.6:1 sobre el acento.
+   */
+  --color-accent-ink: oklch(0.52 0.15 31); /* texto en color acento: 5.1:1 sobre surface */
+  --color-on-accent: oklch(0.28 0.06 28); /* texto sobre relleno acento: 5.2:1 */
+
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, "Cascadia Code", monospace;
+
+  --shadow-raised-sm: -3px -3px 7px var(--color-shine), 3px 3px 7px var(--color-shade-soft);
+  --shadow-raised: -5px -5px 12px var(--color-shine), 5px 5px 12px var(--color-shade-soft);
+  /* Hover de botones: apenas más que raised */
+  --shadow-raised-hover: -6px -6px 15px var(--color-shine), 6px 6px 15px var(--color-shade-soft);
+  --shadow-raised-lg: -10px -10px 24px var(--color-shine), 10px 10px 24px var(--color-shade-soft);
+  --shadow-pressed: inset 3px 3px 7px var(--color-shade-soft), inset -3px -3px 7px var(--color-shine);
+  --shadow-well: inset 5px 5px 10px var(--color-shade-soft), inset -5px -5px 10px var(--color-shine);
+
+  --ease-suave: cubic-bezier(0.2, 0.7, 0.3, 1);
+  --animate-entrar: entrar 420ms var(--ease-suave) both;
+  --animate-flash: flash 380ms ease-out;
+  --animate-latido: latido 1.6s ease-in-out infinite;
+
+  @keyframes entrar {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes flash {
+    from {
+      opacity: 0.8;
+    }
+    to {
+      opacity: 0;
+    }
+  }
+  @keyframes latido {
+    0%,
+    100% {
+      opacity: 1;
+    }
+    50% {
+      opacity: 0.45;
+    }
+  }
+}
+
+@layer base {
+  html {
+    color-scheme: light;
+    background-color: var(--color-surface);
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    font-family: var(--font-sans);
+    color: var(--color-ink);
+    background-color: var(--color-surface);
+    touch-action: manipulation;
+  }
+  /* Foco siempre visible, nunca se quita */
+  :focus-visible {
+    outline: 2px solid var(--color-accent-ink);
+    outline-offset: 3px;
+  }
+  ::selection {
+    background-color: var(--color-accent);
+    color: var(--color-on-accent);
+  }
+  h1,
+  h2 {
+    text-wrap: balance;
+  }
+}
+
+/*
+ * Botón: superficie elevada. Hover sube apenas la sombra; al presionar se hunde.
+ * Encendido (aria-pressed) es relleno plano de acento, sin brillo.
+ */
+@utility neu-btn {
+  background-color: var(--color-surface);
+  box-shadow: var(--shadow-raised);
+  color: var(--btn-tinta, var(--color-ink-soft));
+  cursor: pointer;
+  user-select: none;
+  transition:
+    box-shadow 150ms var(--ease-suave),
+    background-color 150ms var(--ease-suave),
+    color 150ms var(--ease-suave);
+  &:hover:not(:disabled, [aria-disabled="true"], [aria-pressed="true"]) {
+    box-shadow: var(--shadow-raised-hover);
+    color: var(--btn-tinta-hover, var(--color-ink));
+  }
+  &:active:not(:disabled, [aria-disabled="true"]) {
+    box-shadow: var(--shadow-pressed);
+  }
+  &[aria-pressed="true"] {
+    background-color: var(--color-accent);
+    color: var(--color-on-accent);
+    box-shadow: none;
+  }
+  &:disabled,
+  &[aria-disabled="true"] {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
+}
+
+/* Botón primario: la misma superficie elevada, con la etiqueta en color acento */
+@utility neu-btn-primario {
+  --btn-tinta: var(--color-accent-ink);
+  --btn-tinta-hover: var(--color-accent-ink);
+}
+
+/* Recorte sobre el video: línea fina de brillo y lo de afuera oscurecido */
+@utility recorte-mascara {
+  box-shadow: 0 0 0 9999px var(--color-shade-soft);
+  outline: 1.5px solid var(--color-shine);
+}
+
+/* Barra de desplazamiento discreta dentro de los pozos */
+@utility neu-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-shade) transparent;
+}
+
+/* Deslizador: surco hundido con perilla elevada y neutra */
+@utility neu-range {
+  appearance: none;
+  -webkit-appearance: none;
+  background: transparent;
+  height: 2.5rem;
+  cursor: pointer;
+  &::-webkit-slider-runnable-track {
+    height: 0.75rem;
+    border-radius: 9999px;
+    background-color: var(--color-surface);
+    box-shadow: var(--shadow-well);
+  }
+  &::-moz-range-track {
+    height: 0.75rem;
+    border-radius: 9999px;
+    background-color: var(--color-surface);
+    box-shadow: var(--shadow-well);
+  }
+  &::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 1.75rem;
+    height: 1.75rem;
+    margin-top: -0.5rem;
+    border: 0;
+    border-radius: 9999px;
+    background-color: var(--color-surface);
+    box-shadow: var(--shadow-raised-sm);
+  }
+  &::-moz-range-thumb {
+    width: 1.75rem;
+    height: 1.75rem;
+    border: 0;
+    border-radius: 9999px;
+    background-color: var(--color-surface);
+    box-shadow: var(--shadow-raised-sm);
+  }
+  &:active::-webkit-slider-thumb {
+    box-shadow: var(--shadow-pressed);
+  }
+  &:active::-moz-range-thumb {
+    box-shadow: var(--shadow-pressed);
+  }
+}
+
+/* Respeta prefers-reduced-motion en todo el sitio */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
