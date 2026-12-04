@@ -18,6 +18,7 @@ import { MarcaWiJean } from "@/components/logo";
 import { GraficaSerie } from "@/components/presentacion/grafica-serie";
 import { MedidorPlaca, useAnguloPlaca } from "@/components/presentacion/medidor-placa";
 import { RedNeuronalEnVivo } from "@/components/presentacion/red-neuronal";
+import { BotonVideoDemo, useVideoDemo, VentanaVideoDemo, type VideoDemo } from "@/components/presentacion/video-demo";
 import { PozoVideo } from "@/components/pozo-video";
 import { Boton, cx } from "@/components/ui";
 import { TEMA_PRESENTACION } from "@/lib/ajustes";
@@ -66,6 +67,8 @@ export function Presentacion() {
   );
   const [inactivo, setInactivo] = useState(false);
   const angulo = useAnguloPlaca(d.placaRef);
+  // El video se abre encima de todo; la demo sigue corriendo y conserva su estado.
+  const video = useVideoDemo();
 
   const resultado = leerResultado(d.inst, d.probs);
   const decidido = resultado.tipo === "decidido";
@@ -116,9 +119,12 @@ export function Presentacion() {
         className="rejilla-puntos pointer-events-none absolute inset-0 -z-10 [mask-image:radial-gradient(ellipse_at_50%_40%,black_35%,transparent_85%)]"
       />
       <div className="mx-auto flex min-h-dvh max-w-[2200px] flex-col gap-3 p-3 sm:gap-4 sm:p-4 lg:h-dvh lg:min-h-0 xl:p-5">
-        <Barra d={d} tema={tema} pantallaCompleta={pantallaCompleta} ocultar={ocultarControles} />
+        <Barra d={d} tema={tema} pantallaCompleta={pantallaCompleta} ocultar={ocultarControles} video={video} />
 
-        <main className="grid gap-3 sm:gap-4 lg:min-h-0 lg:flex-1 lg:grid-cols-12 lg:grid-rows-[minmax(0,1fr)_auto]">
+        <main
+          inert={video.abierto}
+          className="grid gap-3 sm:gap-4 lg:min-h-0 lg:flex-1 lg:grid-cols-12 lg:grid-rows-[minmax(0,1fr)_auto]"
+        >
           <h1 className="sr-only">
             {SITIO.nombre}: {SITIO.lema}, en vivo
           </h1>
@@ -171,13 +177,27 @@ export function Presentacion() {
           </div>
         </main>
       </div>
+
+      {video.montado && <VentanaVideoDemo abierto={video.abierto} onCerrar={video.cerrar} />}
     </div>
   );
 }
 
 /* ───────────────────────── barra superior ───────────────────────── */
 
-function Barra({ d, tema, pantallaCompleta, ocultar }: { d: Demo; tema: "oscuro" | "claro"; pantallaCompleta: boolean; ocultar: boolean }) {
+function Barra({
+  d,
+  tema,
+  pantallaCompleta,
+  ocultar,
+  video,
+}: {
+  d: Demo;
+  tema: "oscuro" | "claro";
+  pantallaCompleta: boolean;
+  ocultar: boolean;
+  video: VideoDemo;
+}) {
   const simulada = d.entrada === "simulada";
   const conectado = d.conexion === "conectado";
   const red =
@@ -215,53 +235,58 @@ function Barra({ d, tema, pantallaCompleta, ocultar }: { d: Demo; tema: "oscuro"
         <Pastilla tono={placa.tono}>{placa.texto}</Pastilla>
       </ul>
 
-      <div
-        className={cx(
-          "flex flex-wrap items-center gap-2 transition-opacity duration-500",
-          ocultar && "pointer-events-none opacity-0",
-        )}
-      >
-        {!d.simulador && !conectado && (
-          <Boton tamano="sm" variante="primario" onClick={d.conectar} disabled={!d.soportaSerial || d.conexion === "conectando"}>
-            <Plug size={16} weight="bold" aria-hidden="true" />
-            Conectar Arduino
+      <div className="flex flex-wrap items-center gap-2 lg:flex-nowrap">
+        {/* Fuera del grupo que se esconde: el video siempre está a un clic. */}
+        <BotonVideoDemo video={video} />
+        <div
+          inert={video.abierto}
+          className={cx(
+            "flex flex-wrap items-center gap-2 transition-opacity duration-500 lg:flex-nowrap",
+            ocultar && "pointer-events-none opacity-0",
+          )}
+        >
+          {!d.simulador && !conectado && (
+            <Boton tamano="sm" variante="primario" onClick={d.conectar} disabled={!d.soportaSerial || d.conexion === "conectando"}>
+              <Plug size={16} weight="bold" aria-hidden="true" />
+              Conectar Arduino
+            </Boton>
+          )}
+          <Boton
+            tamano="sm"
+            variante="fantasma"
+            aria-pressed={simulada}
+            onClick={() => d.setEntrada(simulada ? "red" : "simulada")}
+          >
+            <Flask size={16} weight="bold" aria-hidden="true" />
+            Simulación
           </Boton>
-        )}
-        <Boton
-          tamano="sm"
-          variante="fantasma"
-          aria-pressed={simulada}
-          onClick={() => d.setEntrada(simulada ? "red" : "simulada")}
-        >
-          <Flask size={16} weight="bold" aria-hidden="true" />
-          Simulación
-        </Boton>
-        <Boton
-          tamano="icono"
-          variante="fantasma"
-          onClick={() => TEMA_PRESENTACION.escribir(tema === "oscuro" ? "claro" : "oscuro")}
-          aria-label={tema === "oscuro" ? "Cambiar a tema claro" : "Cambiar a tema oscuro"}
-          title={tema === "oscuro" ? "Tema claro" : "Tema oscuro"}
-        >
-          {tema === "oscuro" ? <Sun size={18} weight="bold" /> : <Moon size={18} weight="bold" />}
-        </Boton>
-        <Boton
-          tamano="icono"
-          variante="fantasma"
-          onClick={alternarPantallaCompleta}
-          aria-label={pantallaCompleta ? "Salir de pantalla completa" : "Pantalla completa (F)"}
-          title={pantallaCompleta ? "Salir de pantalla completa" : "Pantalla completa (F)"}
-        >
-          {pantallaCompleta ? <ArrowsInSimple size={18} weight="bold" /> : <ArrowsOutSimple size={18} weight="bold" />}
-        </Boton>
-        <Link
-          href="/demo"
-          className="boton size-9 text-ink-soft hover:bg-sunken hover:text-ink"
-          aria-label="Salir de la presentación"
-          title="Salir de la presentación"
-        >
-          <X size={18} weight="bold" />
-        </Link>
+          <Boton
+            tamano="icono"
+            variante="fantasma"
+            onClick={() => TEMA_PRESENTACION.escribir(tema === "oscuro" ? "claro" : "oscuro")}
+            aria-label={tema === "oscuro" ? "Cambiar a tema claro" : "Cambiar a tema oscuro"}
+            title={tema === "oscuro" ? "Tema claro" : "Tema oscuro"}
+          >
+            {tema === "oscuro" ? <Sun size={18} weight="bold" /> : <Moon size={18} weight="bold" />}
+          </Boton>
+          <Boton
+            tamano="icono"
+            variante="fantasma"
+            onClick={alternarPantallaCompleta}
+            aria-label={pantallaCompleta ? "Salir de pantalla completa" : "Pantalla completa (F)"}
+            title={pantallaCompleta ? "Salir de pantalla completa" : "Pantalla completa (F)"}
+          >
+            {pantallaCompleta ? <ArrowsInSimple size={18} weight="bold" /> : <ArrowsOutSimple size={18} weight="bold" />}
+          </Boton>
+          <Link
+            href="/demo"
+            className="boton size-9 text-ink-soft hover:bg-sunken hover:text-ink"
+            aria-label="Salir de la presentación"
+            title="Salir de la presentación"
+          >
+            <X size={18} weight="bold" />
+          </Link>
+        </div>
       </div>
     </header>
   );

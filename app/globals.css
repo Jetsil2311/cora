@@ -66,7 +66,22 @@
   --animate-escanear: escanear 2.6s ease-in-out infinite;
   --animate-anillo: anillo 1.2s ease-out infinite;
   --animate-girar: girar 1s linear infinite;
+  --animate-aparecer: aparecer 200ms ease-out both;
+  --animate-abrir: abrir 320ms var(--ease-suave) both;
 
+  /* Fondo de una ventana superpuesta: solo se aclara. */
+  @keyframes aparecer {
+    from {
+      opacity: 0;
+    }
+  }
+  /* Ventana superpuesta: sube 8 px y crece apenas desde el centro. */
+  @keyframes abrir {
+    from {
+      opacity: 0;
+      transform: translateY(8px) scale(0.985);
+    }
+  }
   @keyframes entrar {
     from {
       opacity: 0;

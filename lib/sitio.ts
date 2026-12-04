@@ -24,3 +24,15 @@ export const RUTAS = [
 ] as const;
 
 export const RUTA_PRESENTACION = "/presentacion";
+
+/**
+ * Video de demostración del bote (animación de SolidWorks), servido desde public/videos/.
+ * Es el único lugar con su ruta: cámbiala aquí si el archivo se mueve o se renombra.
+ * ancho/alto son los del MP4 y reservan el espacio antes de que cargue.
+ */
+export const VIDEO_DEMO = {
+  src: "/videos/demo-bote.mp4",
+  poster: "/videos/demo-bote-poster.jpg",
+  ancho: 1920,
+  alto: 608,
+} as const;

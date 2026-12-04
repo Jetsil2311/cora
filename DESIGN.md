@@ -64,6 +64,10 @@ Sombras: `shadow-tarjeta` (tarjetas), `shadow-boton` (botones y segmento elegido
 - **Barra:** pista hundida con relleno del color de la clase y su valor escrito al lado.
 - **TiraCifras:** las tres cifras del modelo en una franja con divisores, cada una con
   su etiqueta «Medido» o «Meta».
+- **Video demo** (`components/presentacion/video-demo.tsx`): botón `base` chico en la barra
+  de `/presentacion`, fuera del grupo que se esconde, con su tecla (V) dibujada. Abre una
+  ventana `surface` con `shadow-flotante` sobre un fondo `negro/70` con desenfoque. Capas:
+  ventana `z-40`, botón `z-50` (queda encima para cerrar con el mismo botón).
 - **Red neuronal** (`components/presentacion/red-neuronal.tsx`): canvas animado que
   responde a la lectura en vivo; en la portada se alimenta con lecturas simuladas.
 
@@ -80,6 +84,6 @@ Sombras: `shadow-tarjeta` (tarjetas), `shadow-boton` (botones y segmento elegido
 
 ## 7. Movimiento
 
-Entradas cortas (`animate-entrar`), un latido para lo que está en vivo, la línea de
+Entradas cortas (`animate-entrar`; `animate-aparecer` y `animate-abrir` para la ventana del video), un latido para lo que está en vivo, la línea de
 escaneo del visor y el anillo de la luz de decisión. Todo respeta
 `prefers-reduced-motion`: las animaciones se apagan y la red se redibuja sin pulsos.

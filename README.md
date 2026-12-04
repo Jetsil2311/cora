@@ -27,7 +27,7 @@ puerto serie solo funcionan en HTTPS o en `localhost`.
 | --- | --- |
 | `/` | Portada: qué hace el bote, la red animada, las tres cifras del modelo, cómo funciona y accesos a todo |
 | `/demo` | Cámara con zona de análisis, decisión, probabilidad por clase, entrada de 96×96, ciclo de decisión, Arduino, placa simulada, umbral e historial con CSV |
-| `/presentacion` | Pantalla completa para el stand (sin la barra del sitio): cámara, luz de decisión, probabilidad en vivo, red neuronal animada, ciclo, gráfica de 12 s, posición de la placa y cifras. Tema oscuro o claro, tecla F para pantalla completa |
+| `/presentacion` | Pantalla completa para el stand (sin la barra del sitio): cámara, luz de decisión, probabilidad en vivo, red neuronal animada, ciclo, gráfica de 12 s, posición de la placa y cifras. Tema oscuro o claro, tecla F para pantalla completa y botón **Video demo** (tecla V) |
 | `/modelo` | Cifras, resultados con objetos nuevos, matriz de confusión, tiempo por foto (y medirlo en el equipo), datos, arquitectura y paridad |
 | `/descargas` | Kit para ESP32 y la red para el navegador, con tamaño y SHA-256 de cada archivo, ZIP, sketch a la vista y tarjeta del modelo |
 | `/capturar` | Fotos recortadas a 96×96 con clase, grupo (entrenar/probar) y número de objeto; se bajan en ZIP |
@@ -48,6 +48,7 @@ lib/tarjeta.ts       cifras del modelo, leídas de public/model/tarjeta.json
 lib/kit.ts           tamaños, SHA-256 y ZIP de public/kit-esp32/ al compilar
 public/model/        el modelo TF.js del sitio (lo llena exportar.ipynb)
 public/kit-esp32/    archivos que se descargan para la ESP32
+public/videos/       video de demostración del bote (MP4) y su poster
 pruebas/             pruebas con node:test (npm test)
 ```
 
@@ -111,6 +112,21 @@ El detalle está en [DESIGN.md](DESIGN.md).
 3. Pulsa **F** para pantalla completa; los controles se esconden solos tras unos segundos
    sin mover el mouse.
 4. Sin cámara o sin modelo, **Simulación** deja elegir el objeto a mano.
+5. **Video demo** (o la tecla **V**) abre la animación del bote encima de la pantalla. Se
+   cierra con Esc, la X, un clic fuera, el mismo botón o V; el video se pausa y la demo
+   sigue igual detrás.
+
+## Video de demostración
+
+La ruta vive en una sola constante, `VIDEO_DEMO` en `lib/sitio.ts`. El original es un AVI
+sin comprimir de SolidWorks (~190 MB) y no va en el repositorio; el MP4 se genera así:
+
+```powershell
+ffmpeg -i demo_bote_clasificador_v2.avi -an -c:v libx264 -preset slow -crf 18 -profile:v high -pix_fmt yuv420p -g 15 -movflags +faststart public/videos/demo-bote.mp4
+ffmpeg -i demo_bote_clasificador_v2.avi -vf "select=eq(n,0)" -frames:v 1 -q:v 3 public/videos/demo-bote-poster.jpg
+```
+
+Si cambia el tamaño del video, actualiza `ancho` y `alto` en `VIDEO_DEMO`.
 
 ## Despliegue
 
