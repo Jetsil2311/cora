@@ -1,4 +1,4 @@
-# cora · sitio
+# Wi-Jean · sitio
 
 Sitio del bote clasificador de residuos con IA en el navegador. La red corre en la
 laptop con TF.js, el Arduino solo recibe una letra por Web Serial y cualquiera puede
@@ -25,17 +25,20 @@ puerto serie solo funcionan en HTTPS o en `localhost`.
 
 | Ruta | Qué muestra |
 | --- | --- |
-| `/` | Red animada, tres cifras del modelo y los botones Probar y Descargar |
-| `/demo` | Cámara con recorte, decisión en grande, barras de confianza, umbral, Arduino, simulador, los 7 estados e historial con CSV |
-| `/modelo` | Datos, arquitectura, precisión con objetos nuevos, matriz de confusión, latencia (y medirla en el equipo) |
-| `/descargas` | Kit para ESP32 con tamaño y SHA-256 de cada archivo, ZIP, sketch a la vista y tarjeta del modelo |
+| `/` | Portada: qué hace el bote, la red animada, las tres cifras del modelo, cómo funciona y accesos a todo |
+| `/demo` | Cámara con zona de análisis, decisión, probabilidad por clase, entrada de 96×96, ciclo de decisión, Arduino, placa simulada, umbral e historial con CSV |
+| `/presentacion` | Pantalla completa para el stand (sin la barra del sitio): cámara, luz de decisión, probabilidad en vivo, red neuronal animada, ciclo, gráfica de 12 s, posición de la placa y cifras. Tema oscuro o claro, tecla F para pantalla completa |
+| `/modelo` | Cifras, resultados con objetos nuevos, matriz de confusión, tiempo por foto (y medirlo en el equipo), datos, arquitectura y paridad |
+| `/descargas` | Kit para ESP32 y la red para el navegador, con tamaño y SHA-256 de cada archivo, ZIP, sketch a la vista y tarjeta del modelo |
 | `/capturar` | Fotos recortadas a 96×96 con clase, grupo (entrenar/probar) y número de objeto; se bajan en ZIP |
 
 ## Carpetas
 
 ```
-app/                 rutas (una carpeta por página)
-components/          piezas de plástico (ui.tsx, controles.tsx) y partes de /demo
+app/(sitio)/         páginas con barra y pie del sitio (el grupo no cambia las URL)
+app/presentacion/    pantalla del stand, sin barra del sitio
+components/          piezas base (ui.tsx, controles.tsx), partes de /demo y de /presentacion
+lib/usar-demo.ts     motor compartido de /demo y /presentacion: cámara, red, ciclo, Arduino e historial
 lib/camara.ts        getUserMedia y recorte fijo a 96×96
 lib/modelo.ts        carga TF.js (solo en /demo y al medir latencia) e inferencia
 lib/decision.ts      máquina de estados de la demo: código puro, probado en pruebas/
@@ -86,18 +89,28 @@ tamaños, hashes y el ZIP. El kit sigue marcado «sin probar en placa» hasta pr
   (máx. 1000 filas) y la clase/grupo/objeto de `/capturar`.
 - IndexedDB (`cora-capturas`): las fotos de `/capturar` hasta que las bajes y borres.
 
+Las claves conservan el prefijo `cora.` del nombre anterior del proyecto para no perder
+lo que ya está guardado en las laptops.
+
 El recorte se comparte entre `/demo` y `/capturar`: la red ve en la demo exactamente lo
 que vio al aprender.
 
 ## Diseño
 
-Neumorfismo plano: una sola superficie para la página y todos los componentes, y la
-profundidad sale solo de dos sombras suaves (luz arriba a la izquierda, sombra abajo a la
-derecha). El acento coral aparece solo en estados activos, como relleno plano. Todos los
-colores y sombras viven en `app/globals.css` (`@theme`), con la paleta por defecto de
-Tailwind desactivada. Los componentes solo usan tokens (`bg-surface`, `text-ink`,
-`shadow-raised`, `shadow-well`…) y las utilidades `neu-btn`, `neu-range`, `neu-scroll`;
-nunca colores crudos. El detalle está en [DESIGN.md](DESIGN.md).
+Lienzo gris pálido, tarjetas casi blancas con filete fino y sombra suave, y el coral de
+la marca como único acento (botón principal, activo, foco, enlaces). Verde, azul y gris
+solo identifican las tres clases. Todos los colores viven en `app/globals.css`
+(`@theme`) y los componentes solo usan tokens (`bg-surface`, `text-ink`,
+`text-accent-ink`…). `/presentacion` reasigna los mismos tokens con `tema-oscuro`.
+El detalle está en [DESIGN.md](DESIGN.md).
+
+## En el stand
+
+1. Conecta el Arduino por USB y abre `/presentacion` en Chrome o Edge.
+2. Pulsa **Conectar Arduino** y **Encender cámara**.
+3. Pulsa **F** para pantalla completa; los controles se esconden solos tras unos segundos
+   sin mover el mouse.
+4. Sin cámara o sin modelo, **Simulación** deja elegir el objeto a mano.
 
 ## Despliegue
 

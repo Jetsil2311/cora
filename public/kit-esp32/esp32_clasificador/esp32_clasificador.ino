@@ -1,4 +1,4 @@
-// esp32_clasificador.ino · kit cora para ESP32 (SIN PROBAR EN PLACA)
+// esp32_clasificador.ino · kit Wi-Jean para ESP32 (SIN PROBAR EN PLACA)
 //
 // Captura un cuadro, recorta el mismo cuadrado que el sitio, lo reduce a 96×96,
 // lo pasa a la red y entrega tres probabilidades: orgánico, inorgánico y vacío.
@@ -134,7 +134,7 @@ void detener(const char* motivo) {
 void setup() {
   Serial.begin(115200);
   delay(500);
-  Serial.println("\ncora · clasificador ESP32 (sin probar en placa)");
+  Serial.println("\nWi-Jean · clasificador ESP32 (sin probar en placa)");
 
   if (!psramFound()) Serial.println("Aviso: no hay PSRAM; el área de tensores probablemente no cabe.");
   if (!iniciarCamara()) detener("no arrancó la cámara. Revisa la placa y los pines en config.h");

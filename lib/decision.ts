@@ -14,7 +14,9 @@
  *      y la pantalla marca «DUDA». Ante la duda, siempre inorgánico.
  *  5 · Mover: manda O o I y espera FIN (máximo 4 s).
  *  6 · Verificar vacío: 0.5 s después, «vacío» ≥ 0.80 en 3 cuadros. Si no,
- *      S y reintento (máximo 2); luego «OBJETO ATORADO».
+ *      reintento (máximo 2): S para despegarlo y, al recibir FIN, otra vez O o I
+ *      hacia el mismo lado para que caiga. Sacudir solo lo mueve sobre la placa.
+ *      Tras el último reintento sin éxito, «OBJETO ATORADO».
  *  7 · Registro: hora, clase, confianza y decisión.
  */
 import { argmax, type Clase, type Probabilidades } from "./clases";
@@ -108,7 +110,10 @@ export interface Instantanea {
   mensaje: string;
   decision: { clase: Decision; duda: boolean; confianza: number } | null;
   reintentos: number;
+  /** Reintento, fase 1: sacudiendo la placa (S). */
   sacudiendo: boolean;
+  /** Reintento, fase 2: inclinando otra vez hacia el lado decidido. */
+  reinclinando: boolean;
 }
 
 const promedio = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0);
@@ -123,6 +128,7 @@ export class Decisor {
   private fila: Fila | null = null;
   private reintentos = 0;
   private sacudiendo = false;
+  private reinclinando = false;
   private siguienteId: number;
   private ultimaDecision: Instantanea["decision"] = null;
 
@@ -228,25 +234,33 @@ export class Decisor {
       case "decidir":
         // La decisión se muestra un instante (hasta el siguiente cuadro) y se manda la letra.
         if (ev.tipo !== "fin" && this.fila) {
-          acciones.push({ tipo: "enviar", letra: this.fila.decision === "organico" ? "O" : "I" });
+          acciones.push({ tipo: "enviar", letra: this.letraDecidida() });
           this.sacudiendo = false;
+          this.reinclinando = false;
           this.ir("mover", t);
         }
         break;
 
-      case "mover":
-        if (ev.tipo === "fin") {
-          this.ir("verificar", t);
-          this.cuentaVacio = 0;
-        } else if (t - this.desde >= c.maxFinMs) {
-          if (this.fila) {
-            this.fila = { ...this.fila, sinFin: true };
-            acciones.push({ tipo: "fila", fila: this.fila });
-          }
+      case "mover": {
+        const sinRespuesta = ev.tipo !== "fin" && t - this.desde >= c.maxFinMs;
+        if (ev.tipo !== "fin" && !sinRespuesta) break;
+        if (sinRespuesta && this.fila) {
+          this.fila = { ...this.fila, sinFin: true };
+          acciones.push({ tipo: "fila", fila: this.fila });
+        }
+        if (this.sacudiendo) {
+          // Terminó la sacudida: se inclina otra vez hacia el mismo lado para que caiga.
+          acciones.push({ tipo: "enviar", letra: this.letraDecidida() });
+          this.sacudiendo = false;
+          this.reinclinando = true;
+          this.ir("mover", t);
+        } else {
+          this.reinclinando = false;
           this.ir("verificar", t);
           this.cuentaVacio = 0;
         }
         break;
+      }
 
       case "verificar": {
         const transcurrido = t - this.desde;
@@ -268,6 +282,7 @@ export class Decisor {
             }
             acciones.push({ tipo: "enviar", letra: "S" });
             this.sacudiendo = true;
+            this.reinclinando = false;
             this.ir("mover", t);
           } else {
             acciones.push(...this.cerrar("atorado"));
@@ -314,8 +329,10 @@ export class Decisor {
         break;
       case "mover":
         mensaje = this.sacudiendo
-          ? `Sacudiendo la placa · reintento ${this.reintentos}/${c.maxReintentos}`
-          : "Moviendo la placa · esperando FIN";
+          ? `Sacudiendo la placa para soltarlo · reintento ${this.reintentos}/${c.maxReintentos}`
+          : this.reinclinando
+            ? `Inclinando otra vez hacia ${this.letraDecidida() === "O" ? "orgánico" : "inorgánico"} · reintento ${this.reintentos}/${c.maxReintentos}`
+            : "Moviendo la placa · esperando FIN";
         break;
       case "verificar":
         progreso = this.cuentaVacio / c.cuadrosVacioVerificar;
@@ -334,6 +351,7 @@ export class Decisor {
       decision: this.ultimaDecision,
       reintentos: this.reintentos,
       sacudiendo: this.sacudiendo,
+      reinclinando: this.reinclinando,
     };
   }
 
@@ -349,7 +367,14 @@ export class Decisor {
       this.fila = null;
       this.reintentos = 0;
       this.sacudiendo = false;
+      this.reinclinando = false;
     }
+  }
+
+  /** Letra del lado decidido en el ciclo en curso: O orgánico, I inorgánico. */
+  private letraDecidida(): Letra {
+    const d = this.fila?.decision ?? this.ultimaDecision?.clase;
+    return d === "organico" ? "O" : "I";
   }
 
   private irEstabilizar(t: number) {

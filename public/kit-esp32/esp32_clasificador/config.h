@@ -1,4 +1,4 @@
-// config.h · ajustes del clasificador cora para ESP32
+// config.h · ajustes del clasificador Wi-Jean para ESP32
 // Revisa la placa y los pines antes de subir el programa.
 #pragma once
 

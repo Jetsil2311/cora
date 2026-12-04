@@ -89,25 +89,86 @@ test("umbral 0.90: orgánico estable a 0.84 va a inorgánico con DUDA", () => {
   assert.equal(r.filas[0].forzado, false);
 });
 
-test("atorado: S, S y OBJETO ATORADO; vuelve a Espera al retirarlo", () => {
+test("atorado: cada reintento sacude y vuelve a inclinar (O, S, O, S, O) y luego OBJETO ATORADO", () => {
   let retirado = false;
   const r = simular(
     new Decisor(),
     (t, env) => {
       if (t < 400) return VACIO;
-      if (env.length >= 3 && t > env[2].t + 5000) retirado = true;
+      if (env.length >= 5 && t > env[4].t + 5000) retirado = true;
       return retirado ? VACIO : ORG;
     },
-    { finMs: 700, hasta: 25000 },
+    { finMs: 700, hasta: 30000 },
   );
   assert.deepEqual(
     r.enviadas.map((e) => e.letra),
-    ["O", "S", "S"],
+    ["O", "S", "O", "S", "O"],
   );
   assert.equal(r.filas[0].resultado, "atorado");
   assert.equal(r.filas[0].reintentos, 2);
   assert.ok(r.estados.includes("atorado"));
   assert.equal(r.estados[r.estados.length - 1], "espera");
+});
+
+test("la inclinación después de sacudir no sale hasta el FIN de la sacudida", () => {
+  const r = simular(new Decisor(), (t) => (t < 400 ? VACIO : ORG), { finMs: 700, hasta: 12000 });
+  const s = r.enviadas.findIndex((e) => e.letra === "S");
+  assert.ok(s > 0);
+  assert.equal(r.enviadas[s + 1].letra, "O");
+  assert.ok(r.enviadas[s + 1].t >= r.enviadas[s].t + 700);
+});
+
+test("objeto que se suelta con el reintento: S, otra vez O, placa vacía y cierra bien", () => {
+  const r = simular(
+    new Decisor(),
+    // Sigue en la placa hasta que termina la segunda inclinación (tercera letra).
+    (t, env) => (t < 400 ? VACIO : env.length >= 3 && t >= env[2].t + 700 ? VACIO : ORG),
+    { finMs: 700, hasta: 20000 },
+  );
+  assert.deepEqual(
+    r.enviadas.map((e) => e.letra),
+    ["O", "S", "O"],
+  );
+  assert.equal(r.filas[0].resultado, "ok");
+  assert.equal(r.filas[0].reintentos, 1);
+});
+
+test("inorgánico atorado: el reintento vuelve a inclinar hacia inorgánico", () => {
+  const r = simular(
+    new Decisor(),
+    (t, env) => (t < 400 ? VACIO : env.length >= 3 && t >= env[2].t + 700 ? VACIO : INORG),
+    { finMs: 700, hasta: 20000 },
+  );
+  assert.deepEqual(
+    r.enviadas.map((e) => e.letra),
+    ["I", "S", "I"],
+  );
+  assert.equal(r.filas[0].resultado, "ok");
+});
+
+test("si la sacudida no responde FIN, a los 4 s inclina igual y lo marca", () => {
+  const d = new Decisor();
+  d.listo(0);
+  const enviadas: Letra[] = [];
+  const filas: Fila[] = [];
+  const aplicar = (acc: Accion[]) => {
+    for (const a of acc) {
+      if (a.tipo === "enviar") enviadas.push(a.letra);
+      else filas.push(a.fila);
+    }
+  };
+  let t = 0;
+  // Decide orgánico y recibe FIN de la primera inclinación; el objeto no cae.
+  for (; enviadas.length === 0; t += 200) aplicar(d.paso({ tipo: "cuadro", probs: ORG, t }));
+  aplicar(d.paso({ tipo: "fin", t }));
+  // Verifica sin éxito hasta mandar S; luego el Arduino se queda callado.
+  for (; enviadas.length < 2; t += 200) aplicar(d.paso({ tipo: "cuadro", probs: ORG, t }));
+  assert.equal(enviadas[1], "S");
+  const tS = t;
+  for (; enviadas.length < 3 && t < tS + 6000; t += 200) aplicar(d.paso({ tipo: "tick", t }));
+  assert.equal(enviadas[2], "O");
+  assert.ok(t - tS >= 4000);
+  assert.equal(filas[filas.length - 1].sinFin, true);
 });
 
 test("sin FIN del Arduino: espera 4 s, lo marca y verifica igual", () => {

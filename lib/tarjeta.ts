@@ -54,9 +54,12 @@ export const METAS = {
 } as const;
 
 export interface CifraMostrada {
+  /** Qué mide, en pocas palabras. */
+  titulo: string;
   valor: string;
   unidad: string;
   medido: boolean;
+  /** Cómo se midió, o "Meta" mientras no haya medición. */
   nota: string;
 }
 
@@ -69,21 +72,30 @@ const pct = (x: number) => {
 /** Las tres cifras de la portada: precisión con objetos nuevos, contaminación del orgánico y latencia. */
 export function cifrasPrincipales(t: Tarjeta = TARJETA): CifraMostrada[] {
   const p = t.prueba_objetos_nuevos;
-  const fotos = p.fotos ? `${p.fotos} fotos de objetos nunca vistos` : "objetos nunca vistos";
+  const fotos = p.fotos ? `Con ${p.fotos} fotos de objetos que la red nunca vio` : "Con objetos que la red nunca vio";
   return [
-    p.precision != null
-      ? { valor: pct(p.precision), unidad: "%", medido: true, nota: `de aciertos con ${fotos}` }
-      : { valor: `≥ ${pct(METAS.precision)}`, unidad: "%", medido: false, nota: "de aciertos con objetos nuevos · meta, por medir" },
-    p.inorganico_como_organico != null
-      ? { valor: pct(p.inorganico_como_organico), unidad: "%", medido: true, nota: "de inorgánico tomado como orgánico" }
-      : { valor: `≤ ${pct(METAS.inorganicoComoOrganico)}`, unidad: "%", medido: false, nota: "de inorgánico tomado como orgánico · meta" },
-    t.latencia_ms.mediana != null
-      ? {
-          valor: Math.round(t.latencia_ms.mediana).toString(),
-          unidad: "ms",
-          medido: true,
-          nota: `por foto${t.latencia_ms.equipo ? `, medido en ${t.latencia_ms.equipo}` : ", medido en la laptop"}`,
-        }
-      : { valor: `≤ ${METAS.latenciaMs}`, unidad: "ms", medido: false, nota: "por foto en la laptop · meta, por medir" },
+    {
+      titulo: "Aciertos con objetos nuevos",
+      ...(p.precision != null
+        ? { valor: pct(p.precision), unidad: "%", medido: true, nota: fotos }
+        : { valor: `≥ ${pct(METAS.precision)}`, unidad: "%", medido: false, nota: "Meta del plan, aún sin medir" }),
+    },
+    {
+      titulo: "Inorgánico tomado como orgánico",
+      ...(p.inorganico_como_organico != null
+        ? { valor: pct(p.inorganico_como_organico), unidad: "%", medido: true, nota: "El error que contamina la composta" }
+        : { valor: `≤ ${pct(METAS.inorganicoComoOrganico)}`, unidad: "%", medido: false, nota: "Meta del plan, aún sin medir" }),
+    },
+    {
+      titulo: "Tiempo por foto",
+      ...(t.latencia_ms.mediana != null
+        ? {
+            valor: Math.round(t.latencia_ms.mediana).toString(),
+            unidad: "ms",
+            medido: true,
+            nota: `Mediana medida en ${t.latencia_ms.equipo ?? "la laptop"}`,
+          }
+        : { valor: `≤ ${METAS.latenciaMs}`, unidad: "ms", medido: false, nota: "Meta del plan, en la laptop" }),
+    },
   ];
 }

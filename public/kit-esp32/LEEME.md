@@ -1,6 +1,6 @@
-# Kit cora para ESP32
+# Kit Wi-Jean para ESP32
 
-La misma red neuronal del bote clasificador de cora, empacada para correr en tu propia
+La misma red neuronal del bote clasificador Wi-Jean, empacada para correr en tu propia
 ESP32 con cámara. Clasifica una foto en tres clases: **orgánico**, **inorgánico** y **vacío**.
 
 > **Sin probar en placa.** Mientras no tengamos una ESP32 con cámara para probarlo, este

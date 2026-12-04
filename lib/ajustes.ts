@@ -1,5 +1,8 @@
 /**
- * ajustes.ts · todo lo que la demo y /capturar recuerdan entre recargas.
+ * ajustes.ts · todo lo que la demo, /presentacion y /capturar recuerdan entre recargas.
+ *
+ * Las claves conservan el prefijo «cora.» del nombre anterior del proyecto para no
+ * perder el recorte, el umbral ni el historial ya guardados en las laptops.
  */
 import { RECORTE_INICIAL, type Recorte } from "./camara";
 import type { Clase } from "./clases";
@@ -36,3 +39,8 @@ export const CAPTURA_GRUPO = crearAlmacen<Grupo>("cora.captura.grupo", "entrenar
   v === "probar" ? "probar" : "entrenar",
 );
 export const CAPTURA_OBJETO = crearAlmacen("cora.captura.objeto", 1, numero(1, 999, 1));
+
+export type TemaEscenario = "oscuro" | "claro";
+export const TEMA_PRESENTACION = crearAlmacen<TemaEscenario>("cora.presentacion.tema", "oscuro", (v) =>
+  v === "claro" ? "claro" : "oscuro",
+);

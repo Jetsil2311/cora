@@ -206,7 +206,7 @@ export function Probar() {
       </header>
 
       {estado.fase === "cargando" && (
-        <div className="rounded-3xl bg-surface px-5 py-4 shadow-raised" aria-live="polite">
+        <div className="rounded-tarjeta border border-line bg-surface px-5 py-4 shadow-tarjeta" aria-live="polite">
           <div className="flex items-center justify-between text-sm">
             <span className="font-semibold text-ink">{estado.etapa}</span>
             <span className="text-ink-soft tabular-nums">{Math.round(estado.progreso * 100)} %</span>

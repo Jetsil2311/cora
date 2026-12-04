@@ -1,14 +1,20 @@
 @import "tailwindcss";
 
+/* Pantallas altas (1080p o más): /presentacion se agranda. */
+@custom-variant alto (@media (min-height: 56.25rem));
+
 /*
- * cora · neumorfismo plano
+ * Wi-Jean · sistema visual
  * Este archivo es el ÚNICO lugar con valores de color crudos. Los componentes
- * solo usan tokens (bg-surface, text-ink, shadow-raised…).
+ * solo usan tokens (bg-canvas, bg-surface, text-ink, text-accent-ink…).
  *
- * Una sola superficie plana para la página y todos los componentes. La
- * profundidad sale solo de dos sombras suaves de una capa cada una: luz arriba
- * a la izquierda, sombra abajo a la derecha. El acento aparece solo en estados
- * activos («encendido») como relleno plano, y en detalles pequeños.
+ * Lienzo gris pálido, tarjetas casi blancas con un filete fino y una sombra
+ * teñida muy suave. El coral de la marca es el único acento: botón principal,
+ * estado activo, foco y enlaces. Verde, azul y gris identifican las tres clases
+ * y siempre van con su nombre escrito al lado.
+ *
+ * Radios: todo lo interactivo es cápsula; tarjetas 20 px; pozos y miniaturas 12 px.
+ * Contrastes verificados con culori (WCAG AA): ver DESIGN.md.
  */
 
 @theme static {
@@ -18,44 +24,53 @@
   --drop-shadow-*: initial;
   --text-shadow-*: initial;
 
-  --color-surface: oklch(0.95 0.03 38);
-  --color-shine: oklch(0.995 0.008 50);
-  --color-shade: oklch(0.78 0.07 30);
-  --color-shade-soft: color-mix(in oklab, var(--color-shade) 55%, transparent);
-  --color-accent: oklch(0.7 0.16 32);
-  --color-ink: oklch(0.38 0.07 28); /* 8.9:1 sobre surface */
-  --color-ink-soft: oklch(0.5 0.06 30); /* 5.3:1 sobre surface */
-  --color-organic: oklch(0.72 0.15 150);
-  --color-inorganic: oklch(0.7 0.12 240);
-  --color-warn: oklch(0.8 0.15 85);
+  /* ── tema claro (sitio) ── */
+  --color-canvas: oklch(0.967 0.002 265);
+  --color-surface: oklch(0.993 0.001 265);
+  --color-sunken: oklch(0.948 0.003 265);
+  --color-line: oklch(0.91 0.004 265);
+  --color-line-strong: oklch(0.85 0.005 265);
+  --color-ink: oklch(0.21 0.012 265); /* 16:1 sobre canvas */
+  --color-ink-soft: oklch(0.46 0.012 265); /* 6.5:1 sobre canvas */
+  --color-ink-faint: oklch(0.56 0.01 265); /* 4.6:1 sobre surface, solo texto secundario corto */
 
-  /*
-   * Dos tonos derivados del acento, solo por contraste (WCAG AA):
-   * el acento puro como texto da 2.4:1 sobre surface, y la tinta da 3.6:1 sobre el acento.
-   */
-  --color-accent-ink: oklch(0.52 0.15 31); /* texto en color acento: 5.1:1 sobre surface */
-  --color-on-accent: oklch(0.28 0.06 28); /* texto sobre relleno acento: 5.2:1 */
+  --color-accent: oklch(0.65 0.175 33); /* coral de la marca: rellenos y gráficos */
+  --color-accent-strong: oklch(0.56 0.17 32); /* relleno del botón principal */
+  --color-accent-ink: oklch(0.52 0.16 31); /* texto en coral: 5.4:1 */
+  --color-on-accent: oklch(0.99 0.005 30); /* texto sobre accent-strong: 4.9:1 */
+
+  --color-organic: oklch(0.64 0.15 150);
+  --color-organic-ink: oklch(0.47 0.12 150);
+  --color-inorganic: oklch(0.6 0.13 245);
+  --color-inorganic-ink: oklch(0.47 0.13 250);
+  --color-empty: oklch(0.64 0.008 265);
+  --color-warn: oklch(0.8 0.15 80);
+  --color-warn-ink: oklch(0.49 0.1 70);
+  --color-on-warn: oklch(0.21 0.012 265);
+  --color-blanco: oklch(0.99 0.002 265);
+  --color-negro: oklch(0.13 0.008 265);
 
   --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, "Cascadia Code", monospace;
 
-  --shadow-raised-sm: -3px -3px 7px var(--color-shine), 3px 3px 7px var(--color-shade-soft);
-  --shadow-raised: -5px -5px 12px var(--color-shine), 5px 5px 12px var(--color-shade-soft);
-  /* Hover de botones: apenas más que raised */
-  --shadow-raised-hover: -6px -6px 15px var(--color-shine), 6px 6px 15px var(--color-shade-soft);
-  --shadow-raised-lg: -10px -10px 24px var(--color-shine), 10px 10px 24px var(--color-shade-soft);
-  --shadow-pressed: inset 3px 3px 7px var(--color-shade-soft), inset -3px -3px 7px var(--color-shine);
-  --shadow-well: inset 5px 5px 10px var(--color-shade-soft), inset -5px -5px 10px var(--color-shine);
+  --radius-tarjeta: 1.25rem;
 
-  --ease-suave: cubic-bezier(0.2, 0.7, 0.3, 1);
-  --animate-entrar: entrar 420ms var(--ease-suave) both;
+  --shadow-tarjeta: 0 1px 2px oklch(0.25 0.02 265 / 0.05), 0 8px 24px -12px oklch(0.25 0.02 265 / 0.12);
+  --shadow-boton: 0 1px 2px oklch(0.25 0.02 265 / 0.08);
+  --shadow-flotante: 0 18px 48px -16px oklch(0.25 0.02 265 / 0.28);
+
+  --ease-suave: cubic-bezier(0.16, 1, 0.3, 1);
+  --animate-entrar: entrar 520ms var(--ease-suave) both;
   --animate-flash: flash 380ms ease-out;
-  --animate-latido: latido 1.6s ease-in-out infinite;
+  --animate-latido: latido 1.4s ease-in-out infinite;
+  --animate-escanear: escanear 2.6s ease-in-out infinite;
+  --animate-anillo: anillo 1.2s ease-out infinite;
+  --animate-girar: girar 1s linear infinite;
 
   @keyframes entrar {
     from {
       opacity: 0;
-      transform: translateY(8px);
+      transform: translateY(10px);
     }
     to {
       opacity: 1;
@@ -64,7 +79,7 @@
   }
   @keyframes flash {
     from {
-      opacity: 0.8;
+      opacity: 0.85;
     }
     to {
       opacity: 0;
@@ -76,133 +91,202 @@
       opacity: 1;
     }
     50% {
-      opacity: 0.45;
+      opacity: 0.4;
     }
   }
+  @keyframes escanear {
+    0% {
+      transform: translateY(0%);
+      opacity: 0;
+    }
+    12% {
+      opacity: 1;
+    }
+    88% {
+      opacity: 1;
+    }
+    100% {
+      transform: translateY(100%);
+      opacity: 0;
+    }
+  }
+  @keyframes anillo {
+    from {
+      transform: scale(1);
+      opacity: 0.55;
+    }
+    to {
+      transform: scale(1.9);
+      opacity: 0;
+    }
+  }
+  @keyframes girar {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+}
+
+/*
+ * Escenario oscuro de /presentacion: los mismos tokens con otros valores.
+ * Sobre rellenos de acento y ámbar el texto va oscuro (el claro no llega a AA).
+ */
+@utility tema-oscuro {
+  color-scheme: dark;
+  --color-canvas: oklch(0.155 0.008 265);
+  --color-surface: oklch(0.195 0.01 265);
+  --color-sunken: oklch(0.13 0.008 265);
+  --color-line: oklch(0.3 0.012 265);
+  --color-line-strong: oklch(0.38 0.012 265);
+  --color-ink: oklch(0.965 0.003 265);
+  --color-ink-soft: oklch(0.74 0.01 265);
+  --color-ink-faint: oklch(0.6 0.01 265);
+  --color-accent: oklch(0.7 0.17 33);
+  --color-accent-strong: oklch(0.7 0.17 33);
+  --color-accent-ink: oklch(0.77 0.14 36);
+  --color-on-accent: oklch(0.18 0.02 30);
+  --color-organic: oklch(0.76 0.17 150);
+  --color-organic-ink: oklch(0.8 0.15 150);
+  --color-inorganic: oklch(0.72 0.13 240);
+  --color-inorganic-ink: oklch(0.78 0.12 240);
+  --color-empty: oklch(0.6 0.01 265);
+  --color-warn: oklch(0.82 0.15 80);
+  --color-warn-ink: oklch(0.84 0.13 80);
+  --color-on-warn: oklch(0.18 0.02 70);
+  --shadow-tarjeta: 0 1px 0 oklch(1 0 0 / 0.04) inset, 0 18px 40px -24px oklch(0 0 0 / 0.6);
+  --shadow-boton: none;
+  --shadow-flotante: 0 18px 48px -16px oklch(0 0 0 / 0.7);
+  background-color: var(--color-canvas);
+  color: var(--color-ink);
 }
 
 @layer base {
   html {
     color-scheme: light;
-    background-color: var(--color-surface);
+    background-color: var(--color-canvas);
     -webkit-tap-highlight-color: transparent;
+    /* Red de seguridad: nada puede empujar el ancho de la página. */
+    overflow-x: clip;
   }
   body {
     font-family: var(--font-sans);
     color: var(--color-ink);
-    background-color: var(--color-surface);
+    background-color: var(--color-canvas);
     touch-action: manipulation;
+    overflow-x: clip;
+    font-feature-settings: "ss01", "cv11";
   }
-  /* Foco siempre visible, nunca se quita */
   :focus-visible {
     outline: 2px solid var(--color-accent-ink);
-    outline-offset: 3px;
+    outline-offset: 2px;
   }
   ::selection {
-    background-color: var(--color-accent);
-    color: var(--color-on-accent);
+    background-color: color-mix(in oklab, var(--color-accent) 35%, transparent);
+    color: var(--color-ink);
   }
   h1,
-  h2 {
+  h2,
+  h3 {
     text-wrap: balance;
+  }
+  p {
+    text-wrap: pretty;
   }
 }
 
-/*
- * Botón: superficie elevada. Hover sube apenas la sombra; al presionar se hunde.
- * Encendido (aria-pressed) es relleno plano de acento, sin brillo.
- */
-@utility neu-btn {
-  background-color: var(--color-surface);
-  box-shadow: var(--shadow-raised);
-  color: var(--btn-tinta, var(--color-ink-soft));
+/* Botón: la variante va en ui.tsx; aquí el comportamiento común. */
+@utility boton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border-radius: 9999px;
+  font-weight: 500;
+  white-space: nowrap;
   cursor: pointer;
   user-select: none;
   transition:
-    box-shadow 150ms var(--ease-suave),
-    background-color 150ms var(--ease-suave),
-    color 150ms var(--ease-suave);
-  &:hover:not(:disabled, [aria-disabled="true"], [aria-pressed="true"]) {
-    box-shadow: var(--shadow-raised-hover);
-    color: var(--btn-tinta-hover, var(--color-ink));
-  }
+    background-color 160ms var(--ease-suave),
+    border-color 160ms var(--ease-suave),
+    color 160ms var(--ease-suave),
+    transform 120ms var(--ease-suave);
   &:active:not(:disabled, [aria-disabled="true"]) {
-    box-shadow: var(--shadow-pressed);
-  }
-  &[aria-pressed="true"] {
-    background-color: var(--color-accent);
-    color: var(--color-on-accent);
-    box-shadow: none;
+    transform: scale(0.98);
   }
   &:disabled,
   &[aria-disabled="true"] {
     cursor: not-allowed;
-    opacity: 0.5;
+    opacity: 0.45;
   }
 }
 
-/* Botón primario: la misma superficie elevada, con la etiqueta en color acento */
-@utility neu-btn-primario {
-  --btn-tinta: var(--color-accent-ink);
-  --btn-tinta-hover: var(--color-accent-ink);
-}
-
-/* Recorte sobre el video: línea fina de brillo y lo de afuera oscurecido */
+/* Recorte sobre el video: lo de afuera se oscurece, el cuadro lleva un filete claro. */
 @utility recorte-mascara {
-  box-shadow: 0 0 0 9999px var(--color-shade-soft);
-  outline: 1.5px solid var(--color-shine);
+  box-shadow: 0 0 0 9999px oklch(0.15 0.01 265 / 0.45);
+  outline: 1.5px solid oklch(0.99 0.002 265 / 0.9);
 }
 
-/* Barra de desplazamiento discreta dentro de los pozos */
-@utility neu-scroll {
+/* Barra de desplazamiento discreta */
+@utility desplazable {
   scrollbar-width: thin;
-  scrollbar-color: var(--color-shade) transparent;
+  scrollbar-color: var(--color-line-strong) transparent;
 }
 
-/* Deslizador: surco hundido con perilla elevada y neutra */
-@utility neu-range {
+/*
+ * Deslizador: surco hundido; la parte recorrida va en coral (usa --pct, 0–100 %).
+ * La perilla es clara con filete, como los botones.
+ */
+@utility rango {
   appearance: none;
   -webkit-appearance: none;
   background: transparent;
-  height: 2.5rem;
+  height: 2rem;
   cursor: pointer;
+  --pista: linear-gradient(
+    to right,
+    var(--color-accent) 0 var(--pct, 50%),
+    var(--color-sunken) var(--pct, 50%) 100%
+  );
   &::-webkit-slider-runnable-track {
-    height: 0.75rem;
+    height: 0.5rem;
     border-radius: 9999px;
-    background-color: var(--color-surface);
-    box-shadow: var(--shadow-well);
+    background: var(--pista);
+    box-shadow: inset 0 0 0 1px var(--color-line);
   }
   &::-moz-range-track {
-    height: 0.75rem;
+    height: 0.5rem;
     border-radius: 9999px;
-    background-color: var(--color-surface);
-    box-shadow: var(--shadow-well);
+    background: var(--pista);
+    box-shadow: inset 0 0 0 1px var(--color-line);
   }
   &::-webkit-slider-thumb {
     -webkit-appearance: none;
     appearance: none;
-    width: 1.75rem;
-    height: 1.75rem;
-    margin-top: -0.5rem;
-    border: 0;
+    width: 1.375rem;
+    height: 1.375rem;
+    margin-top: -0.4375rem;
     border-radius: 9999px;
-    background-color: var(--color-surface);
-    box-shadow: var(--shadow-raised-sm);
+    background: var(--color-surface);
+    border: 1px solid var(--color-line-strong);
+    box-shadow: var(--shadow-boton), 0 2px 6px oklch(0.25 0.02 265 / 0.15);
   }
   &::-moz-range-thumb {
-    width: 1.75rem;
-    height: 1.75rem;
-    border: 0;
+    width: 1.375rem;
+    height: 1.375rem;
     border-radius: 9999px;
-    background-color: var(--color-surface);
-    box-shadow: var(--shadow-raised-sm);
+    background: var(--color-surface);
+    border: 1px solid var(--color-line-strong);
+    box-shadow: var(--shadow-boton), 0 2px 6px oklch(0.25 0.02 265 / 0.15);
   }
-  &:active::-webkit-slider-thumb {
-    box-shadow: var(--shadow-pressed);
-  }
-  &:active::-moz-range-thumb {
-    box-shadow: var(--shadow-pressed);
-  }
+}
+
+/* Puntos tenues de fondo para el escenario de /presentacion */
+@utility rejilla-puntos {
+  background-image: radial-gradient(
+    color-mix(in oklab, var(--color-ink) 9%, transparent) 1px,
+    transparent 1.2px
+  );
+  background-size: 22px 22px;
 }
 
 /* Respeta prefers-reduced-motion en todo el sitio */

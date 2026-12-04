@@ -87,9 +87,9 @@ export async function zipFotos(fotos: Foto[]): Promise<Uint8Array> {
   const filas = ["archivo,grupo,clase,objeto,foto,fecha_hora"];
   for (const f of fotos) {
     const nombre = nombreArchivo(f);
-    contenido[`fotos-cora/${nombre}`] = [new Uint8Array(await f.blob.arrayBuffer()), { level: 0 }];
+    contenido[`fotos-wi-jean/${nombre}`] = [new Uint8Array(await f.blob.arrayBuffer()), { level: 0 }];
     filas.push([nombre, f.grupo, f.clase, f.objeto ?? "", f.n, new Date(f.hora).toISOString()].join(","));
   }
-  contenido["fotos-cora/objetos.csv"] = new TextEncoder().encode(filas.join("\n") + "\n");
+  contenido["fotos-wi-jean/objetos.csv"] = new TextEncoder().encode(filas.join("\n") + "\n");
   return new Promise((resolver, rechazar) => zip(contenido, (e, datos) => (e ? rechazar(e) : resolver(datos))));
 }

@@ -3,25 +3,33 @@
 import { useRef, type KeyboardEvent, type ReactNode } from "react";
 import { Marca, cx } from "./ui";
 
-/** Interruptor: pista hundida; encendido es relleno plano de acento. La perilla siempre es elevada y neutra. */
+/** Interruptor: pista gris; encendido es coral. El rótulo describe qué pasa al encenderlo. */
 export function Interruptor({
   activo,
   alCambiar,
   etiqueta,
   descripcion,
   disabled,
+  className,
 }: {
   activo: boolean;
   alCambiar: (v: boolean) => void;
   etiqueta: string;
   descripcion?: ReactNode;
   disabled?: boolean;
+  className?: string;
 }) {
   return (
-    <label className={cx("flex items-center justify-between gap-4", disabled ? "cursor-not-allowed opacity-50" : "cursor-pointer")}>
+    <label
+      className={cx(
+        "flex items-center justify-between gap-4",
+        disabled ? "cursor-not-allowed opacity-50" : "cursor-pointer",
+        className,
+      )}
+    >
       <span className="min-w-0">
-        <span className="block font-semibold text-ink">{etiqueta}</span>
-        {descripcion && <span className="block text-sm text-ink-soft">{descripcion}</span>}
+        <span className="block text-sm font-medium text-ink">{etiqueta}</span>
+        {descripcion && <span className="block text-xs text-ink-soft">{descripcion}</span>}
       </span>
       <button
         type="button"
@@ -31,14 +39,14 @@ export function Interruptor({
         disabled={disabled}
         onClick={() => alCambiar(!activo)}
         className={cx(
-          "relative h-8 w-14 shrink-0 rounded-full transition-colors duration-150 disabled:cursor-not-allowed",
-          activo ? "bg-accent" : "bg-surface shadow-well",
+          "relative h-6 w-11 shrink-0 rounded-full transition-colors duration-150 disabled:cursor-not-allowed",
+          activo ? "bg-accent-strong" : "bg-line-strong",
         )}
       >
         <span
           className={cx(
-            "absolute top-1 left-1 size-6 rounded-full bg-surface shadow-raised-sm transition-transform duration-150 ease-out",
-            activo && "translate-x-6",
+            "absolute top-0.5 left-0.5 size-5 rounded-full bg-blanco shadow-boton transition-transform duration-200 ease-suave",
+            activo && "translate-x-5",
           )}
         />
       </button>
@@ -46,7 +54,10 @@ export function Interruptor({
   );
 }
 
-/** Control segmentado: pista hundida; el segmento elegido es relleno plano de acento. Navegable con flechas. */
+/**
+ * Control segmentado: una pista gris; el segmento elegido es una pieza clara.
+ * Navegable con flechas. En pantallas angostas puede pasar a rejilla con `className`.
+ */
 export function Segmentado<T extends string>({
   opciones,
   valor,
@@ -55,7 +66,7 @@ export function Segmentado<T extends string>({
   className,
   tamano = "md",
 }: {
-  /** `marca`: relleno de clase para un marcador junto a la etiqueta (identidad, nunca solo). */
+  /** `marca`: relleno de clase para un marcador junto al nombre (identidad, nunca solo). */
   opciones: readonly { id: T; nombre: ReactNode; marca?: string }[];
   valor: T;
   alCambiar: (v: T) => void;
@@ -80,7 +91,7 @@ export function Segmentado<T extends string>({
       role="radiogroup"
       aria-label={etiqueta}
       onKeyDown={teclado}
-      className={cx("flex gap-1 rounded-full bg-surface p-1.5 shadow-well", className)}
+      className={cx("grid min-w-0 auto-cols-fr grid-flow-col gap-1 rounded-full bg-sunken p-1 ring-1 ring-line ring-inset", className)}
     >
       {opciones.map((o, i) => {
         const elegido = o.id === valor;
@@ -96,13 +107,13 @@ export function Segmentado<T extends string>({
             tabIndex={elegido ? 0 : -1}
             onClick={() => alCambiar(o.id)}
             className={cx(
-              "flex flex-1 items-center justify-center gap-2 rounded-full font-semibold whitespace-nowrap transition-colors duration-150",
-              tamano === "sm" ? "px-3 py-1.5 text-sm" : "px-4 py-2.5",
-              elegido ? "bg-accent text-on-accent" : "text-ink-soft hover:text-ink",
+              "flex min-w-0 items-center justify-center gap-2 rounded-full font-medium whitespace-nowrap transition-[background-color,color,box-shadow] duration-150",
+              tamano === "sm" ? "h-8 px-3 text-sm" : "h-10 px-4 text-sm",
+              elegido ? "bg-surface text-ink shadow-boton ring-1 ring-line" : "text-ink-soft hover:text-ink",
             )}
           >
             {o.marca && <Marca relleno={o.marca} />}
-            {o.nombre}
+            <span className="truncate">{o.nombre}</span>
           </button>
         );
       })}

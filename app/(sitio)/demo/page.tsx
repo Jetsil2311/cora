@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import { Demo } from "./demo";
 
 export const metadata: Metadata = {
-  title: "Demo",
-  description: "Cámara, decisión en vivo, barras de confianza, conexión al Arduino, umbral y modo simulador.",
+  title: "Demo en vivo",
+  description: "Cámara, resultado en vivo, probabilidad por clase, ciclo de decisión, Arduino y servo, umbral e historial.",
 };
 
 export default function PaginaDemo() {

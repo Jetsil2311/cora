@@ -1,11 +1,31 @@
-import { argmax, CLASES, NOMBRE, NOMBRE_MAYUS, RELLENO, type Probabilidades } from "@/lib/clases";
+import { argmax, CLASES, NOMBRE, RELLENO, type Clase, type Probabilidades } from "@/lib/clases";
 import type { Instantanea } from "@/lib/decision";
-import { Barra, Etiqueta, Marca, cx } from "../ui";
+import { Barra, Chip, Marca, cx } from "../ui";
 
-/**
- * Pantalla hundida grande con la decisión. La clase se marca con un relleno
- * plano junto a la palabra; el texto siempre va en tinta.
- */
+export const NOMBRE_TITULO: Record<Clase, string> = {
+  organico: "Orgánico",
+  inorganico: "Inorgánico",
+  vacio: "Vacío",
+};
+
+/** Qué mostrar como resultado en este instante (comparte la lógica con /presentacion). */
+export function leerResultado(inst: Instantanea, probs: Probabilidades | null) {
+  const enCiclo = inst.estado === "decidir" || inst.estado === "mover" || inst.estado === "verificar";
+  const atorado = inst.estado === "atorado";
+  const vivo = probs ? argmax(probs) : null;
+  const d = inst.decision;
+
+  if (atorado) return { tipo: "atorado" as const, clase: null, confianza: null, duda: false };
+  if (enCiclo && d) return { tipo: "decidido" as const, clase: d.clase as Clase, confianza: d.confianza, duda: d.duda };
+  if (inst.estado === "cargar") return { tipo: "cargando" as const, clase: null, confianza: null, duda: false };
+  if (vivo && probs) return { tipo: "vivo" as const, clase: vivo, confianza: probs[CLASES.indexOf(vivo)], duda: false };
+  return { tipo: "sin-lectura" as const, clase: null, confianza: null, duda: false };
+}
+
+export const fmtPct = (x: number | null | undefined) => (x == null ? "--" : `${Math.round(x * 100)} %`);
+export const fmtMs = (ms: number | null) => (ms == null ? "--" : `${ms < 10 ? ms.toFixed(1) : Math.round(ms)} ms`);
+
+/** Resultado grande: clase, confianza, latencia y en qué punto del ciclo va. */
 export function PantallaDecision({
   inst,
   probs,
@@ -17,98 +37,97 @@ export function PantallaDecision({
   ms: number | null;
   simulada: boolean;
 }) {
-  const enCiclo = inst.estado === "decidir" || inst.estado === "mover" || inst.estado === "verificar";
-  const atorado = inst.estado === "atorado";
-  const vivo = probs ? argmax(probs) : null;
-  const d = inst.decision;
-
-  let texto = "—";
-  let marca: string | null = null;
-  let sub = "Esperando la primera foto";
-  let confianza: number | null = null;
-
-  if (atorado) {
-    texto = "ATORADO";
-    marca = "bg-warn";
-    sub = "Retira el objeto con la mano";
-  } else if (enCiclo && d) {
-    texto = NOMBRE_MAYUS[d.clase];
-    marca = RELLENO[d.clase];
-    confianza = d.confianza;
-    sub = d.duda ? "La red no llegó al umbral: ante la duda, inorgánico" : "Decisión tomada";
-  } else if (inst.estado === "cargar") {
-    texto = "…";
-    sub = "Cargando la red";
-  } else if (vivo) {
-    texto = NOMBRE_MAYUS[vivo];
-    marca = RELLENO[vivo];
-    confianza = probs![CLASES.indexOf(vivo)];
-    sub = inst.estado === "espera" ? "En vivo · placa vacía" : "En vivo · mirando el objeto";
-  }
-
-  const decidido = enCiclo || atorado;
+  const r = leerResultado(inst, probs);
+  const texto =
+    r.tipo === "atorado"
+      ? "Atorado"
+      : r.tipo === "cargando"
+        ? "Cargando"
+        : r.clase
+          ? NOMBRE_TITULO[r.clase]
+          : "Sin objeto";
+  const marca = r.tipo === "atorado" ? "bg-warn" : r.clase ? RELLENO[r.clase] : null;
+  const estadoTexto =
+    r.tipo === "decidido"
+      ? r.duda
+        ? "Decidido por duda: va a inorgánico"
+        : "Decidido: el servo inclina la placa"
+      : r.tipo === "atorado"
+        ? "El objeto no cayó: retíralo a mano"
+        : r.tipo === "vivo"
+          ? inst.estado === "espera"
+            ? "Lectura en vivo: placa vacía"
+            : "Lectura en vivo: analizando el objeto"
+          : r.tipo === "cargando"
+            ? "Cargando la red neuronal"
+            : "Esperando la primera imagen";
 
   return (
-    <div className="@container relative min-w-0 rounded-[2rem] bg-surface px-5 py-6 text-center shadow-well sm:py-8">
-      <div className="flex items-center justify-between gap-2">
-        <Etiqueta as="span">Decisión</Etiqueta>
-        <span className="flex gap-2">
-          {simulada && (
-            <span className="rounded-full bg-surface px-2.5 py-0.5 text-[0.65rem] font-semibold tracking-wider text-ink-soft uppercase shadow-pressed">
-              Entrada simulada
-            </span>
+    <div className="@container min-w-0">
+      <div className="flex flex-wrap items-center gap-2">
+        <span
+          className={cx(
+            "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium",
+            r.tipo === "decidido" ? "bg-accent/12 text-accent-ink" : "bg-sunken text-ink-soft",
           )}
-          {enCiclo && d?.duda && (
-            <span className="rounded-full bg-warn px-2.5 py-0.5 text-[0.65rem] font-semibold tracking-wider text-ink uppercase">
-              Duda
-            </span>
-          )}
+        >
+          {r.tipo === "decidido" ? "Decisión" : "Lectura en vivo"}
         </span>
+        {simulada && <Chip>Entrada simulada</Chip>}
+        {r.duda && <span className="rounded-full bg-warn px-2.5 py-1 text-xs font-semibold text-on-warn">Duda</span>}
       </div>
       <p
         className={cx(
-          "mt-3 flex items-center justify-center gap-[0.35em] font-semibold tracking-tight break-words transition-colors duration-200",
-          "text-[clamp(1.6rem,12.5cqw,4.25rem)] leading-none",
-          decidido ? "text-ink" : "text-ink-soft",
+          "mt-4 flex min-w-0 items-center gap-[0.3em] leading-none font-semibold tracking-tight transition-colors duration-200",
+          "text-[clamp(2rem,13cqw,3.75rem)]",
+          r.tipo === "decidido" || r.tipo === "atorado" ? "text-ink" : "text-ink-soft",
         )}
-        aria-live="assertive"
+        aria-live="polite"
       >
         {marca && <Marca relleno={marca} className="size-[0.32em]" />}
-        <span className="min-w-0">{texto}</span>
+        <span className="min-w-0 truncate">{texto}</span>
       </p>
-      <p className="mt-3 text-xs font-semibold tracking-[0.16em] text-ink-soft uppercase tabular-nums">
-        Confianza {confianza != null ? `${Math.round(confianza * 100)} %` : "—"} ·{" "}
-        {ms != null ? `${ms < 10 ? ms.toFixed(1) : Math.round(ms)} ms` : simulada ? "sin red" : "— ms"}
-      </p>
-      <p className="mt-1 text-sm text-ink-soft">{sub}</p>
+      <p className="mt-3 text-sm text-ink-soft">{estadoTexto}</p>
+      <dl className="mt-5 grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-line bg-line">
+        <div className="bg-surface px-4 py-3">
+          <dt className="text-xs font-medium text-ink-soft">Confianza</dt>
+          <dd className="mt-0.5 text-xl font-semibold text-ink tabular-nums">{fmtPct(r.confianza)}</dd>
+        </div>
+        <div className="bg-surface px-4 py-3">
+          <dt className="text-xs font-medium text-ink-soft">Tiempo por imagen</dt>
+          <dd className="mt-0.5 text-xl font-semibold text-ink tabular-nums">{simulada ? "Sin red" : fmtMs(ms)}</dd>
+        </div>
+      </dl>
     </div>
   );
 }
 
-/** Tres pistas hundidas con relleno plano por clase: orgánico, inorgánico y vacío. */
+/** Probabilidad de cada clase, con la marca del umbral sobre orgánico. */
 export function BarrasConfianza({ probs, umbral }: { probs: Probabilidades | null; umbral: number }) {
   return (
-    <ul className="space-y-3.5">
+    <ul className="space-y-4">
       {CLASES.map((c, i) => {
         const v = probs?.[i] ?? 0;
         return (
-          <li key={c} className="grid grid-cols-[6.5rem_1fr_3.5rem] items-center gap-3">
-            <span className="flex items-center gap-2 text-sm font-semibold text-ink">
-              <Marca relleno={RELLENO[c]} />
-              {NOMBRE[c]}
-            </span>
-            <div className="relative">
+          <li key={c} className="min-w-0">
+            <div className="flex items-baseline justify-between gap-3 text-sm">
+              <span className="flex items-center gap-2 font-medium text-ink">
+                <Marca relleno={RELLENO[c]} />
+                {NOMBRE_TITULO[c]}
+              </span>
+              <span className="font-mono font-medium text-ink tabular-nums">{probs ? `${Math.round(v * 100)} %` : "0 %"}</span>
+            </div>
+            <div className="relative mt-2">
               <Barra valor={v} relleno={RELLENO[c]} etiqueta={`Probabilidad de ${NOMBRE[c]}`} />
               {c === "organico" && (
                 <span
-                  className="pointer-events-none absolute -top-1 -bottom-1 w-0.5 rounded-full bg-ink"
+                  className="pointer-events-none absolute -top-1 -bottom-1 w-0.5 -translate-x-1/2 rounded-full bg-ink"
                   style={{ left: `${umbral * 100}%` }}
-                  title={`Umbral ${umbral.toFixed(2)}`}
+                  title={`Umbral para orgánico: ${umbral.toFixed(2)}`}
                   aria-hidden="true"
                 />
               )}
             </div>
-            <span className="text-right text-sm font-semibold text-ink tabular-nums">{probs ? `${Math.round(v * 100)} %` : "—"}</span>
           </li>
         );
       })}

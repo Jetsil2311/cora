@@ -6,7 +6,7 @@ export async function GET() {
   return new Response(new Uint8Array(zip), {
     headers: {
       "Content-Type": "application/zip",
-      "Content-Disposition": 'attachment; filename="cora-kit-esp32.zip"',
+      "Content-Disposition": 'attachment; filename="wi-jean-kit-esp32.zip"',
     },
   });
 }
