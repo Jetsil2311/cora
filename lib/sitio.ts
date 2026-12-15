@@ -21,6 +21,7 @@ export const RUTAS = [
   { href: "/modelo", texto: "Modelo" },
   { href: "/descargas", texto: "Descargas" },
   { href: "/capturar", texto: "Capturar fotos" },
+  { href: "/anexos", texto: "Anexos" },
 ] as const;
 
 export const RUTA_PRESENTACION = "/presentacion";

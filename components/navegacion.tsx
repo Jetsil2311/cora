@@ -25,7 +25,7 @@ export function BarraSuperior() {
           <Logotipo />
         </Link>
 
-        <nav aria-label="Principal" className="hidden md:block">
+        <nav aria-label="Principal" className="hidden lg:block">
           <ul className="flex items-center gap-1">
             {RUTAS.map((r) => {
               const activa = esActiva(r.href, ruta);
@@ -35,7 +35,7 @@ export function BarraSuperior() {
                     href={r.href}
                     aria-current={activa ? "page" : undefined}
                     className={cx(
-                      "block rounded-full px-3.5 py-2 text-sm font-medium transition-colors duration-150",
+                      "block rounded-full px-3.5 py-2 text-sm font-medium whitespace-nowrap transition-colors duration-150",
                       activa ? "bg-surface text-ink shadow-boton ring-1 ring-line" : "text-ink-soft hover:text-ink",
                     )}
                   >
@@ -54,7 +54,7 @@ export function BarraSuperior() {
           </BotonEnlace>
           <button
             type="button"
-            className="boton size-10 text-ink hover:bg-sunken md:hidden"
+            className="boton size-10 text-ink hover:bg-sunken lg:hidden"
             aria-expanded={abierto}
             aria-controls="menu-movil"
             aria-label={abierto ? "Cerrar menú" : "Abrir menú"}
@@ -66,7 +66,7 @@ export function BarraSuperior() {
       </header>
 
       {abierto && (
-        <nav id="menu-movil" aria-label="Principal" className="border-t border-line bg-canvas px-4 pt-2 pb-5 md:hidden">
+        <nav id="menu-movil" aria-label="Principal" className="border-t border-line bg-canvas px-4 pt-2 pb-5 lg:hidden">
           <ul className="space-y-1">
             {RUTAS.map((r) => {
               const activa = esActiva(r.href, ruta);
