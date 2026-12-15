@@ -35,15 +35,18 @@ import type { Probabilidades } from "./clases";
  * Medido (validación cruzada por bloques de tiempo, placas sin manos):
  *   0.82 → 96 % de vacías reconocidas, 6.2 % de objetos tomados por vacío
  *   0.84 → 94 %, 3.2 %
- *   0.85 → 93 %, 2 %     ← elegido
+ *   0.85 → 93 %, 2 %     (elegido entonces)
  *   0.86 → 92 %, 1.0 %
  *   0.88 → 86 %, 0.2 %
  * Los objetos eran de TrashNet pegados sobre las fotos (sin sombra real): con
  * objetos reales, mide de nuevo en /calibrar.
- * Con la cámara en su posición nueva (25 fotos de banco, 21 de prueba): vacías de
- * 0.96 a 0.99, objetos pegados 0.82 como máximo.
+ * Cámara actual (15 dic 2026, 117 fotos). Con 80 de banco y 37 de prueba separadas
+ * por bloques de tiempo, y 120 objetos de TrashNet pegados encima:
+ *   vacías: la más baja 0.875, la mediana 0.98
+ *   objetos: 119 de 120 por debajo de 0.83; uno llegó a 0.897
+ *   0.86 → 37/37 vacías reconocidas, 1/120 objetos tomados por vacío  ← elegido
  */
-export const UMBRAL_SIMILITUD_VACIO = 0.85;
+export const UMBRAL_SIMILITUD_VACIO = 0.86;
 
 /**
  * Capa de MobileNetV2 de la que salen las huellas por zona (6×6×192 con entrada
