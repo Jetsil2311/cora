@@ -12,15 +12,21 @@
  *
  * API mínima:
  *  · CLASES: orden de las salidas del modelo.
- *  · cargarModelo(alProgreso?): carga una sola vez y calienta la GPU.
+ *  · cargarModelo(alProgreso?): carga una sola vez, calienta la GPU y prepara las
+ *    referencias de «vacío» (public/vacio_refs/).
  *  · predecir(fuente): probabilidades crudas del modelo y el tiempo real de la inferencia.
- * Aquí no hay umbrales ni decisiones: eso vive en decision.ts.
+ *  · huella(fuente): el embedding de MobileNetV2 (capa antes del clasificador), normalizado.
+ *  · Clasificador.clasificar(canvas): «vacio», «organico» o «inorganico» con su puntuación.
+ *    Vacío se decide por parecido con las referencias (lib/vacio.ts); lo demás, la red.
+ * Los umbrales del ciclo de la demo viven en decision.ts.
  */
 import type { GraphModel } from "@tensorflow/tfjs-converter";
 import type { Tensor } from "@tensorflow/tfjs-core";
 import type { LayersModel } from "@tensorflow/tfjs-layers";
 import { CLASES, claseDesdeEtiqueta, type Probabilidades } from "./clases";
+import { cargarReferencias, type ReferenciasVacio } from "./referencias-vacio";
 import { RUTA_MODELO, RUTA_TARJETA_MODELO, TAMANO_ENTRADA } from "./sitio";
+import { combinar, normalizarL2, similitudMaxima, type ClaseFinal, type InfoVacio } from "./vacio";
 
 /** Orden de las 3 salidas softmax: [organico, inorganico, vacio]. */
 export { CLASES };
@@ -49,6 +55,24 @@ export interface Prediccion {
   ms: number;
 }
 
+/** Resultado de Clasificador.clasificar(). */
+export interface Clasificacion {
+  /** Probabilidades para la demo, en orden canónico. Si es «vacío» por parecido: [0, 0, 1]. */
+  probs: Probabilidades;
+  /** Probabilidades de la red sin la regla de vacío (orden canónico). */
+  probsRed: Probabilidades;
+  ms: number;
+  /** La clase final: vacío por parecido con las referencias o, si no, la de la red. */
+  clase: ClaseFinal;
+  /** Vacío: la similitud coseno. Orgánico / inorgánico: la probabilidad de la red. */
+  puntuacion: number;
+  /** Similitud con las referencias y el umbral usado. */
+  vacio: InfoVacio;
+}
+
+/** Qué referencias de vacío quedaron cargadas (para mostrarlo en pantalla). */
+export type EstadoReferencias = Omit<ReferenciasVacio, "huellas"> & { cuantas: number };
+
 export interface Clasificador {
   /** Lado de la imagen de entrada que espera la red (96 en el plan). */
   tamEntrada: number;
@@ -56,7 +80,13 @@ export interface Clasificador {
   formato: "graph-model" | "layers-model";
   version: string | null;
   etiquetas: string[];
-  clasificar(fuente: HTMLCanvasElement): Promise<{ probs: Probabilidades; ms: number }>;
+  clasificar(fuente: HTMLCanvasElement): Promise<Clasificacion>;
+  /** Embedding L2-normalizado (null si este formato de modelo no deja leerlo). */
+  huella(fuente: FuentePixeles): Promise<Float32Array | null>;
+  /** true si se puede leer el embedding (si no, «vacío» depende solo de la red). */
+  conHuella: boolean;
+  /** Referencias de vacío cargadas al inicio. */
+  referencias: EstadoReferencias;
 }
 
 export interface TarjetaSitio {
@@ -71,6 +101,16 @@ interface RedCargada {
   modelo: GraphModel | LayersModel;
   tamEntrada: number;
   normalizacionIncluida: boolean;
+  /**
+   * Cómo sacar el embedding en la misma pasada que las probabilidades:
+   *  · graph-model: nombre del nodo del promedio global y nombre de la salida.
+   *  · layers-model: un modelo con dos salidas que comparte los pesos.
+   *  · null: este modelo no lo permite.
+   */
+  huella:
+    | { tipo: "grafo"; nodo: string; salida: string }
+    | { tipo: "capas"; modelo: LayersModel }
+    | null;
 }
 
 let tfPromesa: Promise<TF> | null = null;
@@ -117,36 +157,95 @@ function softmax(xs: number[]): number[] {
 }
 
 /**
- * Una inferencia: fromPixels → 96×96 (solo si hace falta) → float32 → lote de 1
- * → predict → probabilidades. Todo lo intermedio se libera en tf.tidy; el único
- * tensor que sale de ahí se libera después de leerlo.
+ * Preprocesado (el mismo para la predicción y para el embedding): fromPixels →
+ * 96×96 (solo si hace falta) → float32 → normalización si no va dentro del modelo
+ * → lote de 1. Llamar dentro de tf.tidy.
  */
-async function inferir(r: RedCargada, fuente: FuentePixeles): Promise<Prediccion> {
-  const { tf, modelo, tamEntrada, normalizacionIncluida } = r;
+function entrada(r: RedCargada, fuente: FuentePixeles): Tensor {
+  const { tf, tamEntrada, normalizacionIncluida } = r;
+  const pixeles = tf.browser.fromPixels(fuente); // int32 [alto, ancho, 3], 0–255
+  const [alto, ancho] = pixeles.shape;
+  const cuadro =
+    alto === tamEntrada && ancho === tamEntrada
+      ? pixeles
+      : // halfPixelCenters = true, como tf.image.resize de TF2 en Colab
+        tf.image.resizeBilinear(pixeles, [tamEntrada, tamEntrada], false, true);
+  let x = tf.cast(cuadro, "float32");
+  // Solo el plan B (Teachable Machine) normaliza aquí; el graph-model ya trae su Rescaling.
+  if (!normalizacionIncluida) x = tf.sub(tf.div(x, 127.5), 1);
+  return tf.expandDims(x, 0);
+}
+
+/**
+ * Una inferencia: preprocesado → red → probabilidades y, si el modelo lo permite,
+ * el embedding de la misma pasada (no cuesta una segunda inferencia). Todo lo
+ * intermedio se libera en tf.tidy; lo que sale se libera después de leerlo.
+ */
+async function inferir(
+  r: RedCargada,
+  fuente: FuentePixeles,
+): Promise<Prediccion & { huella: Float32Array | null }> {
+  const { tf, modelo } = r;
   const t0 = performance.now();
-  const salida = tf.tidy((): Tensor => {
-    const pixeles = tf.browser.fromPixels(fuente); // int32 [alto, ancho, 3], 0–255
-    const [alto, ancho] = pixeles.shape;
-    const cuadro =
-      alto === tamEntrada && ancho === tamEntrada
-        ? pixeles
-        : // halfPixelCenters = true, como tf.image.resize de TF2 en Colab
-          tf.image.resizeBilinear(pixeles, [tamEntrada, tamEntrada], false, true);
-    let x = tf.cast(cuadro, "float32");
-    // Solo el plan B (Teachable Machine) normaliza aquí; el graph-model ya trae su Rescaling.
-    if (!normalizacionIncluida) x = tf.sub(tf.div(x, 127.5), 1);
-    const y = modelo.predict(tf.expandDims(x, 0));
-    if (Array.isArray(y)) return y[0];
-    if (y instanceof tf.Tensor) return y;
-    return Object.values(y)[0];
+  // [probabilidades] o [probabilidades, embedding]
+  const [salida, huella] = tf.tidy((): Tensor[] => {
+    const x = entrada(r, fuente);
+    if (r.huella?.tipo === "grafo") {
+      const [h, y] = (modelo as GraphModel).execute(x, [r.huella.nodo, r.huella.salida]) as Tensor[];
+      return [y, h];
+    }
+    if (r.huella?.tipo === "capas") {
+      const [h, y] = r.huella.modelo.predict(x) as Tensor[];
+      return [y, h];
+    }
+    const y = modelo.predict(x);
+    return [Array.isArray(y) ? y[0] : y instanceof tf.Tensor ? y : Object.values(y)[0]];
   });
   try {
     // data() espera a que la GPU termine: el tiempo medido es el real.
-    const probs = Array.from(await salida.data());
-    return { probs, ms: performance.now() - t0 };
+    const probs = Array.from(await salida.data()) as number[];
+    const h = huella ? normalizarL2(await huella.data()) : null;
+    return { probs, huella: h, ms: performance.now() - t0 };
   } finally {
     salida.dispose();
+    huella?.dispose();
   }
+}
+
+/**
+ * Busca en model.json el nodo del embedding: el promedio global
+ * (global_average_pooling2d/Mean) o, si no tiene ese nombre, la entrada de la
+ * última capa densa (MatMul). null si no encuentra ninguno.
+ */
+function buscarNodoHuella(manifiesto: unknown): string | null {
+  const nodos = (manifiesto as { modelTopology?: { node?: { name: string; op: string; input?: string[] }[] } })
+    ?.modelTopology?.node;
+  if (!Array.isArray(nodos)) return null;
+  const gap = nodos.find((n) => n.op === "Mean" && /global_average_pooling/i.test(n.name));
+  if (gap) return gap.name;
+  const densas = nodos.filter((n) => n.op === "MatMul" || n.op === "_FusedMatMul");
+  const entradaDensa = densas.at(-1)?.input?.[0];
+  return entradaDensa ? entradaDensa.replace(/^\^/, "").replace(/:0$/, "") : null;
+}
+
+/** Para un layers-model: un modelo con dos salidas (promedio global y probabilidades) que comparte pesos. */
+async function modeloConHuella(modelo: LayersModel): Promise<LayersModel | null> {
+  const capa = modelo.layers.find((l) => l.getClassName() === "GlobalAveragePooling2D");
+  if (!capa) return null; // p. ej. Teachable Machine anida la base en otro modelo
+  try {
+    const { model } = await import("@tensorflow/tfjs-layers");
+    const salidaCapa = capa.output;
+    if (Array.isArray(salidaCapa)) return null;
+    return model({ inputs: modelo.inputs, outputs: [salidaCapa, modelo.outputs[0]] });
+  } catch {
+    return null;
+  }
+}
+
+/** Embedding L2-normalizado de una imagen con la red ya cargada. null si el modelo no lo permite. */
+export async function huella(fuente: FuentePixeles): Promise<Float32Array | null> {
+  if (!red) throw new ErrorModelo("sin-cargar", "La red todavía no está cargada: espera a que termine cargarModelo().");
+  return (await inferir(red, fuente)).huella;
 }
 
 /**
@@ -250,7 +349,18 @@ async function cargarModeloSinCache(
 
   const forma = modelo.inputs[0]?.shape ?? [];
   const tamEntrada = typeof forma[1] === "number" && forma[1] > 0 ? forma[1] : TAMANO_ENTRADA;
-  const cargada: RedCargada = { tf, modelo, tamEntrada, normalizacionIncluida };
+
+  // ¿De dónde sale el embedding? (para la clase «vacío» por parecido)
+  let infoHuella: RedCargada["huella"] = null;
+  if (formato === "graph-model") {
+    const nodo = buscarNodoHuella(manifiesto);
+    const salida = (modelo as GraphModel).outputNodes[0];
+    if (nodo && salida) infoHuella = { tipo: "grafo", nodo, salida };
+  } else {
+    const conH = await modeloConHuella(modelo as LayersModel);
+    if (conH) infoHuella = { tipo: "capas", modelo: conH };
+  }
+  const cargada: RedCargada = { tf, modelo, tamEntrada, normalizacionIncluida, huella: infoHuella };
 
   // Calentamiento: la primera inferencia compila los shaders de WebGL.
   alProgreso?.(0.93, "Calentando la GPU");
@@ -260,19 +370,39 @@ async function cargarModeloSinCache(
   try {
     await inferir(cargada, calentar);
   } catch (e) {
-    modelo.dispose();
-    throw new ErrorModelo("formato", `El modelo cargó, pero falló la primera inferencia: ${(e as Error).message}`);
+    if (cargada.huella) {
+      // Si falla solo la lectura del embedding, la red sigue sirviendo sin la regla de vacío.
+      console.warn("No se pudo leer el embedding; «vacío» queda en manos de la red.", e);
+      cargada.huella = null;
+    }
+    try {
+      await inferir(cargada, calentar);
+    } catch (e2) {
+      modelo.dispose();
+      throw new ErrorModelo("formato", `El modelo cargó, pero falló la primera inferencia: ${(e2 as Error).message}`);
+    }
   }
   red = cargada;
 
+  // Referencias de la placa vacía: public/vacio_refs/ → huellas en memoria. Nunca falla la carga.
+  alProgreso?.(0.96, "Preparando referencias de vacío");
+  let refs: ReferenciasVacio = { huellas: [], fotos: [], fallidas: [], aumentadas: false, lienzos: [] };
+  if (cargada.huella) {
+    refs = await cargarReferencias(tamEntrada, async (c) => (await inferir(cargada, c)).huella!);
+    if (!refs.fotos.length) console.info("Sin fotos en /vacio_refs/: «vacío» queda en manos de la red.");
+  }
+
   const clasificar: Clasificador["clasificar"] = async (canvas) => {
-    const { probs: datos, ms } = await inferir(cargada, canvas);
+    const { probs: datos, huella: h, ms } = await inferir(cargada, canvas);
     const suma = datos.reduce((a, b) => a + b, 0);
     const sonProbabilidades = datos.every((v) => v >= 0 && v <= 1) && Math.abs(suma - 1) < 0.02;
     const p = sonProbabilidades ? datos : softmax(datos);
     const canon: [number, number, number] = [0, 0, 0];
     p.slice(0, 3).forEach((v, i) => (canon[posiciones[i]] = v));
-    return { probs: canon, ms };
+    // Regla de vacío: parecido con las referencias; si no llega al umbral, decide la red.
+    const similitud = h ? similitudMaxima(h, refs.huellas) : null;
+    const r = combinar(canon, similitud);
+    return { ...r, probsRed: canon, ms };
   };
 
   alProgreso?.(1, "Listo");
@@ -283,6 +413,15 @@ async function cargarModeloSinCache(
     version: tarjeta?.version ?? null,
     etiquetas,
     clasificar,
+    huella: async (fuente) => (await inferir(cargada, fuente)).huella,
+    conHuella: cargada.huella != null,
+    referencias: {
+      fotos: refs.fotos,
+      fallidas: refs.fallidas,
+      aumentadas: refs.aumentadas,
+      lienzos: refs.lienzos,
+      cuantas: refs.huellas.length,
+    },
   };
 }
 

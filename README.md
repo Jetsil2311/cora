@@ -31,6 +31,7 @@ puerto serie solo funcionan en HTTPS o en `localhost`.
 | `/modelo` | Cifras, resultados con objetos nuevos, matriz de confusión, tiempo por foto (y medirlo en el equipo), datos, arquitectura y paridad |
 | `/descargas` | Kit para ESP32 y la red para el navegador, con tamaño y SHA-256 de cada archivo, ZIP, sketch a la vista y tarjeta del modelo |
 | `/capturar` | Fotos recortadas a 96×96 con clase, grupo (entrenar/probar) y número de objeto; se bajan en ZIP |
+| `/calibrar?debug=1` | Oculta (no está en la barra). Calibra el umbral de «vacío»: sube o toma fotos, mira su parecido con las referencias y copia el umbral sugerido |
 
 ## Carpetas
 
@@ -40,13 +41,16 @@ app/presentacion/    pantalla del stand, sin barra del sitio
 components/          piezas base (ui.tsx, controles.tsx), partes de /demo y de /presentacion
 lib/usar-demo.ts     motor compartido de /demo y /presentacion: cámara, red, ciclo, Arduino e historial
 lib/camara.ts        getUserMedia y recorte fijo a 96×96
-lib/modelo.ts        carga TF.js (solo en /demo y al medir latencia) e inferencia
+lib/modelo.ts        carga TF.js (solo en /demo y al medir latencia), inferencia y embedding
+lib/vacio.ts         clase «vacío» por parecido: el umbral (UMBRAL_SIMILITUD_VACIO) y la regla
+lib/referencias-vacio.ts  fotos de public/vacio_refs/ → aumentos → embeddings en memoria
 lib/decision.ts      máquina de estados de la demo: código puro, probado en pruebas/
 lib/serial.ts        Web Serial al Arduino (O, I, S, C, P → FIN / LISTO)
 lib/simulador.ts     la placa en pantalla, con los mismos tiempos que bote.ino
 lib/tarjeta.ts       cifras del modelo, leídas de public/model/tarjeta.json
 lib/kit.ts           tamaños, SHA-256 y ZIP de public/kit-esp32/ al compilar
 public/model/        el modelo TF.js del sitio (lo llena exportar.ipynb)
+public/vacio_refs/   fotos de la placa vacía para la clase «vacío» (ver abajo)
 public/kit-esp32/    archivos que se descargan para la ESP32
 public/videos/       video de demostración del bote (MP4) y su poster
 pruebas/             pruebas con node:test (npm test)
@@ -77,6 +81,32 @@ el sitio normaliza a −1…1 y usa el tamaño de entrada del modelo (224).
 
 Sin modelo, `/demo` lo avisa y ofrece la **entrada simulada** para ensayar estados,
 servo, simulador e historial.
+
+## Clase «vacío» sin reentrenar
+
+La red publicada nunca vio una placa vacía: su tercera salida no sirve. Para no
+reentrenar, el sitio usa la capa anterior al clasificador de MobileNetV2 (promedio
+global, 1280 números) como embedding y lo compara con fotos de la placa vacía:
+
+1. Al cargar la red, cada foto de `public/vacio_refs/` se recorta al cuadrado central,
+   se reduce a 96×96 y se convierte en un embedding normalizado (L2). Con menos de 8
+   fotos, cada una se multiplica con volteos, giros pequeños, brillo, contraste y
+   recortes (`AUMENTAR_SI_HAY_MENOS_DE`).
+2. En cada cuadro, la misma pasada de la red da las probabilidades y el embedding. Si la
+   mayor similitud coseno con las referencias llega a `UMBRAL_SIMILITUD_VACIO`
+   (`lib/vacio.ts`), el cuadro es «vacío» (probabilidades `[0, 0, 1]`). Si no, se usan las
+   probabilidades de la red tal cual: orgánico/inorgánico no cambia.
+3. Sin fotos en la carpeta, todo funciona como antes.
+
+**Agregar fotos.** Lo mejor son fotos de `/capturar` con la clase «vacío» (ya vienen con el
+recorte de la demo) o los recortes que baja `/calibrar`. Cópialas a `public/vacio_refs/`
+con varias luces y horas. En `npm run dev` basta recargar; tras `npm run build`, vuelve a
+compilar (la lista `/vacio_refs.json` se genera al compilar).
+
+**Ajustar el umbral.** Abre `/calibrar?debug=1` (también en el celular; `?debug=0` la
+apaga). Agrega fotos marcadas «Placa vacía» y «Con objeto», mueve el umbral de prueba
+hasta que los dos grupos queden de su lado (o usa el sugerido) y copia la línea a
+`lib/vacio.ts`. En `/demo` se ve el parecido en vivo debajo de las barras.
 
 ## Kit para ESP32
 
