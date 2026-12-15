@@ -40,17 +40,16 @@ import type { Probabilidades } from "./clases";
  *   0.88 → 86 %, 0.2 %
  * Los objetos eran de TrashNet pegados sobre las fotos (sin sombra real): con
  * objetos reales, mide de nuevo en /calibrar.
- * Cámara actual (15 dic 2026, 117 fotos). Con 80 de banco y 37 de prueba separadas
- * por bloques de tiempo, y 120 objetos de TrashNet pegados encima:
- *   vacías: la más baja 0.875, la mediana 0.98
- *   objetos: 119 de 120 por debajo de 0.83; uno llegó a 0.897
- *   0.86 → 37/37 vacías reconocidas, 1/120 objetos tomados por vacío
- *   0.82 → en la práctica la placa real salía por debajo de 0.86; 2/120 objetos
- * Después la cámara se movió otra vez: se agregaron 140 fotos (cam4_*) y se dejaron
- * las cam3_*. Con 100 de cam4 + todas las cam3 de banco: 40/40 vacías de prueba
- * (0.99 o más) y 5/120 objetos pegados por encima de 0.82 (igual que en 0.86).  ← 0.82
+ * Cámara actual (15 dic 2026, 9:30): 355 fotos cam5_*. Con 240 de banco y 115 de
+ * prueba separadas por bloques de tiempo, y 150 objetos de TrashNet pegados sobre la placa:
+ *   vacías: la más baja 0.947, mediana 0.999
+ *   objetos: el más alto 0.826
+ *   0.82 → 115/115 vacías, 1/150 objetos tomados por vacío
+ *   0.86 → 115/115 vacías, 0/150 objetos  ← elegido
+ * Las fotos de posiciones anteriores de la cámara se quitaron: no mejoraban las vacías
+ * y subían el parecido de los objetos (3/150 en 0.82).
  */
-export const UMBRAL_SIMILITUD_VACIO = 0.82;
+export const UMBRAL_SIMILITUD_VACIO = 0.86;
 
 /**
  * Capa de MobileNetV2 de la que salen las huellas por zona (6×6×192 con entrada
