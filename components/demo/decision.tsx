@@ -1,5 +1,6 @@
 import { argmax, CLASES, NOMBRE, RELLENO, type Clase, type Probabilidades } from "@/lib/clases";
 import type { Instantanea } from "@/lib/decision";
+import type { InfoVacio } from "@/lib/vacio";
 import { Barra, Chip, Marca, cx } from "../ui";
 
 export const NOMBRE_TITULO: Record<Clase, string> = {
@@ -31,13 +32,17 @@ export function PantallaDecision({
   probs,
   ms,
   simulada,
+  vacio,
 }: {
   inst: Instantanea;
   probs: Probabilidades | null;
   ms: number | null;
   simulada: boolean;
+  /** Parecido con las fotos de la placa vacía; si decidió «vacío», se muestra en vez de la confianza. */
+  vacio?: InfoVacio | null;
 }) {
   const r = leerResultado(inst, probs);
+  const porParecido = r.tipo === "vivo" && r.clase === "vacio" && vacio?.esVacio && vacio.similitud != null;
   const texto =
     r.tipo === "atorado"
       ? "Atorado"
@@ -90,8 +95,10 @@ export function PantallaDecision({
       <p className="mt-3 text-sm text-ink-soft">{estadoTexto}</p>
       <dl className="mt-5 grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-line bg-line">
         <div className="bg-surface px-4 py-3">
-          <dt className="text-xs font-medium text-ink-soft">Confianza</dt>
-          <dd className="mt-0.5 text-xl font-semibold text-ink tabular-nums">{fmtPct(r.confianza)}</dd>
+          <dt className="text-xs font-medium text-ink-soft">{porParecido ? "Parecido a placa vacía" : "Confianza"}</dt>
+          <dd className="mt-0.5 text-xl font-semibold text-ink tabular-nums">
+            {fmtPct(porParecido ? vacio!.similitud : r.confianza)}
+          </dd>
         </div>
         <div className="bg-surface px-4 py-3">
           <dt className="text-xs font-medium text-ink-soft">Tiempo por imagen</dt>
@@ -102,9 +109,21 @@ export function PantallaDecision({
   );
 }
 
-/** Probabilidad de cada clase, con la marca del umbral sobre orgánico. */
-export function BarrasConfianza({ probs, umbral }: { probs: Probabilidades | null; umbral: number }) {
+/**
+ * Probabilidad de cada clase, con la marca del umbral sobre orgánico. Si hay
+ * referencias de vacío, una fila más con el parecido a la placa vacía y su umbral.
+ */
+export function BarrasConfianza({
+  probs,
+  umbral,
+  vacio,
+}: {
+  probs: Probabilidades | null;
+  umbral: number;
+  vacio?: InfoVacio | null;
+}) {
   return (
+    <>
     <ul className="space-y-4">
       {CLASES.map((c, i) => {
         const v = probs?.[i] ?? 0;
@@ -132,5 +151,36 @@ export function BarrasConfianza({ probs, umbral }: { probs: Probabilidades | nul
         );
       })}
     </ul>
+    {vacio?.similitud != null && <BarraParecidoVacio info={vacio} />}
+    </>
+  );
+}
+
+/** Parecido con las fotos de la placa vacía (similitud coseno) y la marca del umbral. */
+export function BarraParecidoVacio({ info }: { info: InfoVacio }) {
+  const s = Math.max(0, info.similitud ?? 0);
+  return (
+    <div className="mt-5 border-t border-line pt-4">
+      <div className="flex items-baseline justify-between gap-3 text-sm">
+        <span className="flex items-center gap-2 font-medium text-ink">
+          <Marca relleno={RELLENO.vacio} />
+          Parecido a placa vacía
+        </span>
+        <span className="font-mono font-medium text-ink tabular-nums">{s.toFixed(3)}</span>
+      </div>
+      <div className="relative mt-2">
+        <Barra valor={s} relleno={RELLENO.vacio} etiqueta="Parecido con las fotos de la placa vacía" />
+        <span
+          className="pointer-events-none absolute -top-1 -bottom-1 w-0.5 -translate-x-1/2 rounded-full bg-ink"
+          style={{ left: `${info.umbral * 100}%` }}
+          title={`Umbral de vacío: ${info.umbral.toFixed(2)}`}
+          aria-hidden="true"
+        />
+      </div>
+      <p className="mt-2 text-xs text-ink-soft">
+        {info.esVacio ? "Llega al umbral: cuenta como vacío." : "Debajo del umbral: decide la red."} Umbral{" "}
+        <span className="font-mono tabular-nums">{info.umbral.toFixed(2)}</span>
+      </p>
+    </div>
   );
 }
