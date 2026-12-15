@@ -103,6 +103,12 @@ reconoce el 92–93 % de las placas vacías con 1–2 % de objetos confundidos (
 global de la red, el primer intento, solo el 50 %). Detalle en el comentario de
 `UMBRAL_SIMILITUD_VACIO`.
 
+La cámara se movió después de esa medición. Las referencias actuales son 46 fotos de la
+posición nueva (`cam2_*.png`). Con 25 de ellas como banco, las otras 21 salieron con
+parecido de 0.96 a 0.99 y 60 objetos de TrashNet pegados encima con 0.82 como máximo,
+así que 0.85 queda entre ambos grupos. Las 125 fotos de la posición anterior siguen
+en el historial de git.
+
 **Agregar fotos.** Lo mejor son fotos de `/capturar` con la clase «vacío» (ya vienen con el
 recorte de la demo) o los recortes que baja `/calibrar`. Cópialas a `public/vacio_refs/`.
 Con sombras de todo tipo sí; **sin manos ni dedos en la foto**: la piel se parece a

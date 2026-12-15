@@ -40,6 +40,8 @@ import type { Probabilidades } from "./clases";
  *   0.88 → 86 %, 0.2 %
  * Los objetos eran de TrashNet pegados sobre las fotos (sin sombra real): con
  * objetos reales, mide de nuevo en /calibrar.
+ * Con la cámara en su posición nueva (25 fotos de banco, 21 de prueba): vacías de
+ * 0.96 a 0.99, objetos pegados 0.82 como máximo.
  */
 export const UMBRAL_SIMILITUD_VACIO = 0.85;
 
