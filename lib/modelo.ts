@@ -25,7 +25,7 @@ import type { GraphModel } from "@tensorflow/tfjs-converter";
 import type { Tensor, Tensor2D } from "@tensorflow/tfjs-core";
 import type { LayersModel } from "@tensorflow/tfjs-layers";
 import { CLASES, claseDesdeEtiqueta, type Probabilidades } from "./clases";
-import { cargarReferencias, type ReferenciasVacio } from "./referencias-vacio";
+import { cargarImagen, cargarReferencias, recorteCentral, type ReferenciasVacio } from "./referencias-vacio";
 import { RUTA_MODELO, RUTA_TARJETA_MODELO, TAMANO_ENTRADA } from "./sitio";
 import { CAPA_PARCHES, combinar, type ClaseFinal, type InfoVacio } from "./vacio";
 
@@ -95,6 +95,32 @@ export interface Clasificador {
   conHuella: boolean;
   /** Referencias de vacío cargadas al inicio. */
   referencias: EstadoReferencias;
+  /**
+   * Suma cuadros de la placa vacía (tomados en vivo) al banco y los guarda en este
+   * navegador para la próxima carga. Devuelve cuántas fotos aprendidas hay en total.
+   */
+  aprenderVacio(cuadros: HTMLCanvasElement[]): Promise<number>;
+  /** Fotos de la placa vacía aprendidas en este navegador. */
+  aprendidas: number;
+}
+
+/** Fotos de placa vacía aprendidas en vivo (data URL PNG de 96×96), en localStorage. */
+const CLAVE_APRENDIDAS = "cora.vacio.aprendidas";
+/** Máximo guardado: las más nuevas se quedan (unos 20 KB cada una). */
+const MAX_APRENDIDAS = 120;
+
+function leerAprendidas(): string[] {
+  try {
+    const v = JSON.parse(localStorage.getItem(CLAVE_APRENDIDAS) ?? "[]");
+    return Array.isArray(v) ? v.filter((x) => typeof x === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Borra las fotos aprendidas en este navegador (se nota al recargar). */
+export function olvidarAprendidas() {
+  localStorage.removeItem(CLAVE_APRENDIDAS);
 }
 
 export interface TarjetaSitio {
@@ -440,7 +466,31 @@ async function cargarModeloSinCache(
     }
     if (!refs.fotos.length) console.info("Sin fotos en /vacio_refs/: «vacío» queda en manos de la red.");
   }
+  // Fotos aprendidas en vivo en este navegador (botón «Aprender placa vacía» de /demo).
+  let aprendidas = leerAprendidas();
+  if (cargada.huella && aprendidas.length) {
+    try {
+      const lienzos = (await Promise.all(aprendidas.map((u) => cargarImagen(u).catch(() => null))))
+        .filter((x): x is HTMLImageElement => x != null)
+        .map((img) => recorteCentral(img, tamEntrada));
+      sumarAlBanco(cargada, await zonasDe(cargada, lienzos));
+    } catch (e) {
+      console.warn("No se pudieron cargar las fotos aprendidas.", e);
+    }
+  }
   const msBanco = performance.now() - t0Banco;
+
+  const aprenderVacio: Clasificador["aprenderVacio"] = async (cuadros) => {
+    if (!cargada.huella || !cuadros.length) return aprendidas.length;
+    sumarAlBanco(cargada, await zonasDe(cargada, cuadros));
+    aprendidas = [...aprendidas, ...cuadros.map((c) => c.toDataURL("image/png"))].slice(-MAX_APRENDIDAS);
+    try {
+      localStorage.setItem(CLAVE_APRENDIDAS, JSON.stringify(aprendidas));
+    } catch (e) {
+      console.warn("No cupieron las fotos aprendidas en el almacenamiento; quedan solo hasta recargar.", e);
+    }
+    return aprendidas.length;
+  };
 
   const clasificar: Clasificador["clasificar"] = async (canvas) => {
     const { probs: datos, mapa, ms } = await inferir(cargada, canvas);
@@ -465,7 +515,22 @@ async function cargarModeloSinCache(
     huella,
     conHuella: cargada.huella != null,
     referencias: { ...refs, cuantas: cargada.banco?.shape[0] ?? 0, lado, ms: msBanco },
+    aprenderVacio,
+    aprendidas: aprendidas.length,
   };
+}
+
+/** Agrega zonas nuevas al banco de la GPU (y libera el anterior). */
+function sumarAlBanco(r: RedCargada, nuevas: Tensor2D | null) {
+  if (!nuevas) return;
+  if (!r.banco) {
+    r.banco = nuevas;
+    return;
+  }
+  const viejo = r.banco;
+  r.banco = r.tf.concat([viejo, nuevas], 0);
+  viejo.dispose();
+  nuevas.dispose();
 }
 
 /** Mide la latencia de la red en este equipo (mediana y p95 de n inferencias). */

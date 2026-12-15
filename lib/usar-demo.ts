@@ -13,7 +13,7 @@ import { dibujarRecorte } from "./camara";
 import type { Probabilidades } from "./clases";
 import { Decisor, type Accion, type Instantanea, type Letra } from "./decision";
 import { aCSV, descargarArchivo, horaCorta, MAXIMO_FILAS, sello, type Real } from "./historial";
-import { cargarModelo, type Clasificador, type CodigoError } from "./modelo";
+import { cargarModelo, olvidarAprendidas, type Clasificador, type CodigoError } from "./modelo";
 import { ArduinoSerial, serialSoportado, type EstadoConexion } from "./serial";
 import { PlacaVirtual } from "./simulador";
 import { probabilidadesSinteticas, type Escena } from "./sintetico";
@@ -71,6 +71,9 @@ export function useDemo() {
   /** Parecido del último cuadro con las fotos de la placa vacía (null sin red o sin referencias). */
   const [vacio, setVacio] = useState<InfoVacio | null>(null);
   const [cuadrosPorSegundo, setCuadrosPorSegundo] = useState<number | null>(null);
+  /** «Aprender placa vacía»: null en reposo, o cuántos cuadros lleva. */
+  const [aprendiendo, setAprendiendo] = useState<number | null>(null);
+  const [aprendidas, setAprendidas] = useState(0);
   /** Últimas lecturas, de la más vieja a la más nueva. */
   const [serie, setSerie] = useState<Probabilidades[]>([]);
 
@@ -152,6 +155,7 @@ export function useDemo() {
       .then((c) => {
         if (!vivo) return;
         clasificadorRef.current = c;
+        setAprendidas(c.aprendidas);
         setModelo({ estado: "listo", clasificador: c });
         if (entradaRef.current === "red") {
           decisorRef.current.listo(performance.now());
@@ -341,6 +345,36 @@ export function useDemo() {
   const cicloOcupado = inst.estado === "decidir" || inst.estado === "mover" || inst.estado === "verificar";
   const tamEntrada = modelo.estado === "listo" ? modelo.clasificador.tamEntrada : TAMANO_ENTRADA;
 
+  /**
+   * Con la placa vacía en el bote: toma 10 cuadros (uno cada 200 ms) con el mismo
+   * recorte que la demo y los suma a las referencias de «vacío». Así coinciden con la
+   * cámara y la luz de este momento, aunque la cámara se haya movido.
+   */
+  const aprenderVacio = useCallback(async () => {
+    const c = clasificadorRef.current;
+    const video = videoRef.current;
+    if (!c || !video || aprendiendo != null) return;
+    const cuadros: HTMLCanvasElement[] = [];
+    setAprendiendo(0);
+    for (let i = 0; i < 10; i++) {
+      const lienzo = document.createElement("canvas");
+      if (dibujarRecorte(video, leerRecorte(), lienzo, c.tamEntrada)) cuadros.push(lienzo);
+      setAprendiendo(cuadros.length);
+      await new Promise((r) => setTimeout(r, 200));
+    }
+    try {
+      setAprendidas(await c.aprenderVacio(cuadros));
+    } finally {
+      setAprendiendo(null);
+    }
+  }, [aprendiendo, leerRecorte]);
+
+  /** Borra lo aprendido en este navegador y recarga para volver a las fotos del sitio. */
+  const olvidarVacio = useCallback(() => {
+    olvidarAprendidas();
+    location.reload();
+  }, []);
+
   return {
     // cámara
     videoRef,
@@ -358,6 +392,10 @@ export function useDemo() {
     atorar,
     setAtorar,
     // lectura en vivo
+    aprenderVacio,
+    olvidarVacio,
+    aprendiendo,
+    aprendidas,
     inst,
     probs,
     probsRef,

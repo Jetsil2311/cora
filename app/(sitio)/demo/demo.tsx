@@ -150,6 +150,27 @@ export function Demo() {
             <h3 className="mb-4 text-sm font-medium text-ink">Probabilidad por clase</h3>
             <BarrasConfianza probs={d.probs} umbral={d.umbral} vacio={d.vacio} />
           </div>
+          {!simulada && d.modelo.estado === "listo" && d.modelo.clasificador.conHuella && (
+            <div className="mt-5 rounded-xl bg-sunken p-4">
+              <p className="text-sm text-ink">
+                ¿La placa vacía sale como objeto? Con la placa <strong>vacía</strong> y sin manos a la vista, toca el botón: la demo
+                aprende cómo se ve ahora, con esta cámara y esta luz.
+              </p>
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                <Boton tamano="sm" variante="primario" disabled={d.aprendiendo != null} onClick={() => void d.aprenderVacio()}>
+                  {d.aprendiendo != null ? `Aprendiendo… ${d.aprendiendo}/10` : "Aprender placa vacía"}
+                </Boton>
+                {d.aprendidas > 0 && (
+                  <Boton tamano="sm" variante="fantasma" onClick={d.olvidarVacio}>
+                    Olvidar lo aprendido
+                  </Boton>
+                )}
+                <span className="text-xs text-ink-soft tabular-nums" aria-live="polite">
+                  {d.aprendidas > 0 ? `${d.aprendidas} fotos aprendidas en este celular` : "Nada aprendido aún"}
+                </span>
+              </div>
+            </div>
+          )}
         </Placa>
 
         {/* ── ciclo ── */}

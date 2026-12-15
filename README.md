@@ -109,6 +109,11 @@ un dedo). Con 240 de banco y 115 de prueba separadas por tiempo, las 115 vacías
 parecido de 0.947 o más y 150 objetos de TrashNet pegados sobre la placa con 0.826 como
 máximo; el umbral quedó en 0.86. **Si la cámara se mueve, hay que volver a tomar las fotos.**
 
+**Aprender en vivo (lo más rápido).** En `/demo`, con la placa vacía y sin manos a la vista,
+toca **«Aprender placa vacía»**: toma 10 cuadros con la cámara y la luz de ese momento, los suma
+a las referencias y los guarda en ese navegador (localStorage), así que siguen ahí al recargar.
+Úsalo cada vez que muevas la cámara. «Olvidar lo aprendido» los borra.
+
 **Agregar fotos.** Lo mejor son fotos de `/capturar` con la clase «vacío» (ya vienen con el
 recorte de la demo) o los recortes que baja `/calibrar`. Cópialas a `public/vacio_refs/`.
 Con sombras de todo tipo sí; **sin manos ni dedos en la foto**: la piel se parece a
