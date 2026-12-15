@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  Crosshair,
   ArrowsInSimple,
   ArrowsOutSimple,
   Check,
@@ -251,6 +252,21 @@ function Barra({
               Conectar Arduino
             </Boton>
           )}
+          {!simulada && d.modelo.estado === "listo" && d.modelo.clasificador.conHuella && (
+            <Boton
+              tamano="sm"
+              variante="fantasma"
+              disabled={d.aprendiendo != null}
+              onClick={() => void d.aprenderVacio()}
+              title="Con la placa vacía y sin manos: aprende cómo se ve con esta cámara y esta luz"
+            >
+              <Crosshair size={16} weight="bold" aria-hidden="true" />
+              {d.aprendiendo != null ? `Aprendiendo… ${d.aprendiendo}/10` : "Aprender placa vacía"}
+              {d.aprendiendo == null && d.aprendidas > 0 && (
+                <span className="font-mono text-xs text-ink-soft tabular-nums">({d.aprendidas})</span>
+              )}
+            </Boton>
+          )}
           <Boton
             tamano="sm"
             variante="fantasma"
@@ -465,6 +481,11 @@ function PanelResultado({ d }: { d: Demo }) {
               <span className="mr-3 font-semibold text-ink tabular-nums">Confianza {Math.round(r.confianza * 100)} %</span>
             )}
             {detalle}
+            {!decidido && d.vacio?.similitud != null && (
+              <span className="ml-3 font-mono text-ink-soft tabular-nums">
+                Parecido a placa vacía {d.vacio.similitud.toFixed(2)} / {d.vacio.umbral.toFixed(2)}
+              </span>
+            )}
           </p>
         </div>
       </div>
