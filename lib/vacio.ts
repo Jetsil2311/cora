@@ -45,7 +45,10 @@ import type { Probabilidades } from "./clases";
  *   vacías: la más baja 0.875, la mediana 0.98
  *   objetos: 119 de 120 por debajo de 0.83; uno llegó a 0.897
  *   0.86 → 37/37 vacías reconocidas, 1/120 objetos tomados por vacío
- *   0.82 → en la práctica la placa real salía por debajo de 0.86; 2/120 objetos  ← elegido
+ *   0.82 → en la práctica la placa real salía por debajo de 0.86; 2/120 objetos
+ * Después la cámara se movió otra vez: se agregaron 140 fotos (cam4_*) y se dejaron
+ * las cam3_*. Con 100 de cam4 + todas las cam3 de banco: 40/40 vacías de prueba
+ * (0.99 o más) y 5/120 objetos pegados por encima de 0.82 (igual que en 0.86).  ← 0.82
  */
 export const UMBRAL_SIMILITUD_VACIO = 0.82;
 

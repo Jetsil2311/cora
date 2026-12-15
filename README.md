@@ -106,7 +106,8 @@ global de la red, el primer intento, solo el 50 %). Detalle en el comentario de
 La cámara se movió después de esa medición. Las referencias actuales son 117 fotos de la
 posición del 15 de diciembre de 2026 (`cam3_*.png`, sin las 6 que tenían un dedo). Con 80 de
 banco y 37 de prueba separadas por tiempo, las 37 vacías salieron con parecido de 0.875 o más
-y 119 de 120 objetos de TrashNet pegados encima por debajo de 0.83; el umbral quedó en 0.86 y luego se bajó a 0.82 porque con la cámara real la placa vacía salía por debajo.
+y 119 de 120 objetos de TrashNet pegados encima por debajo de 0.83; el umbral quedó en 0.86 y luego se bajó a 0.82 porque con la cámara real la placa vacía salía por debajo. Luego la cámara se movió otra
+vez y se agregaron 140 fotos (`cam4_*.png`); hoy hay 257 referencias.
 
 **Agregar fotos.** Lo mejor son fotos de `/capturar` con la clase «vacío» (ya vienen con el
 recorte de la demo) o los recortes que baja `/calibrar`. Cópialas a `public/vacio_refs/`.
