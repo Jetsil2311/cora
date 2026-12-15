@@ -46,6 +46,8 @@ interface Muestra {
   url: string;
   etiqueta: Etiqueta;
   similitud: number | null;
+  /** Parecido de cada zona (lado×lado), para marcar dónde está lo que no parece placa vacía. */
+  mapa: number[] | null;
   /** Probabilidades de la red sin la regla de vacío: [orgánico, inorgánico, vacío]. */
   probsRed: readonly number[];
 }
@@ -118,6 +120,7 @@ function Herramienta() {
       url: lienzo.toDataURL("image/png"),
       etiqueta,
       similitud: r.vacio.similitud,
+      mapa: r.vacio.mapa,
       probsRed: r.probsRed,
     };
     setMuestras((prev) => [m, ...prev]);
@@ -194,8 +197,9 @@ function Herramienta() {
               </Aviso>
             ) : (
               <p className="text-sm text-ink">
-                {refs.fotos.length} {refs.fotos.length === 1 ? "foto" : "fotos"} → {refs.cuantas} referencias
-                {refs.aumentadas && " (con aumentos: volteos, giros, brillo, contraste y recortes)"}.
+                {refs.fotos.length} {refs.fotos.length === 1 ? "foto" : "fotos"}
+                {refs.aumentadas && " (con aumentos: volteos, giros, brillo, contraste y recortes)"} → {refs.cuantas} zonas
+                de {refs.lado}×{refs.lado} por foto, listas en {(refs.ms / 1000).toFixed(1)} s.
               </p>
             )}
             {refs.fallidas.length > 0 && (
@@ -368,8 +372,7 @@ function Herramienta() {
             const acierta = (m.etiqueta === "vacia") === dice;
             return (
               <li key={m.id} className="flex flex-wrap items-center gap-3 py-3">
-                {/* eslint-disable-next-line @next/next/no-img-element -- recorte generado en el navegador */}
-                <img src={m.url} alt="" className="size-16 shrink-0 rounded-lg ring-1 ring-line" />
+                <Miniatura url={m.url} mapa={m.mapa} umbral={umbral} />
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-medium text-ink">{m.nombre}</p>
                   <p className="font-mono text-sm font-semibold text-ink tabular-nums">
@@ -405,6 +408,28 @@ function Herramienta() {
           {muestras.length === 0 && <li className="py-6 text-center text-sm text-ink-soft">Todavía no hay fotos.</li>}
         </ul>
       </Placa>
+    </div>
+  );
+}
+
+/**
+ * Recorte que vio la red con su mapa de zonas encima: las zonas que no llegan al
+ * umbral se marcan en coral. Así se ve si lo que baja el parecido es el objeto, una
+ * sombra o una mano.
+ */
+function Miniatura({ url, mapa, umbral }: { url: string; mapa: number[] | null; umbral: number }) {
+  const lado = mapa ? Math.round(Math.sqrt(mapa.length)) : 0;
+  return (
+    <div className="relative size-20 shrink-0 overflow-hidden rounded-lg ring-1 ring-line">
+      {/* eslint-disable-next-line @next/next/no-img-element -- recorte generado en el navegador */}
+      <img src={url} alt="" className="size-full" />
+      {mapa && lado > 0 && (
+        <div className="absolute inset-0 grid" style={{ gridTemplateColumns: `repeat(${lado}, 1fr)` }} aria-hidden="true">
+          {mapa.map((v, i) => (
+            <span key={i} className={v < umbral ? "bg-accent/45 ring-1 ring-accent ring-inset" : ""} title={v.toFixed(3)} />
+          ))}
+        </div>
+      )}
     </div>
   );
 }

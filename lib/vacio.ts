@@ -2,26 +2,52 @@
  * vacio.ts · la clase «vacío» sin reentrenar la red.
  *
  * La red publicada sabe distinguir orgánico de inorgánico, pero nunca vio una
- * placa vacía (su tercera salida no aprendió nada). En vez de reentrenar:
+ * placa vacía (su tercera salida no aprendió nada). En vez de reentrenar, se
+ * compara cada cuadro con fotos de la placa vacía (public/vacio_refs/) por zonas:
  *
- *   1. Se toma la capa anterior al clasificador de MobileNetV2 (el promedio
- *      global, 1280 números por imagen) como «huella» de la imagen: el embedding.
- *   2. Se calculan las huellas de fotos de referencia de la placa vacía
- *      (public/vacio_refs/), normalizadas a largo 1 (L2).
- *   3. Para cada cuadro se mide la similitud coseno con todas las referencias y
- *      se queda la mayor. Si llega al umbral → «vacío». Si no, se usa la
- *      predicción normal de la red (orgánico / inorgánico) sin tocarla.
+ *   1. Se toma una capa intermedia de MobileNetV2 (CAPA_PARCHES): un mapa de
+ *      6×6 zonas, cada una descrita por 192 números (su «huella», normalizada L2).
+ *      Las huellas de todas las zonas de todas las fotos de referencia forman el banco.
+ *   2. En cada cuadro, cada zona busca su zona más parecida del banco (similitud
+ *      coseno). Eso da un mapa de 6×6 parecidos.
+ *   3. La similitud del cuadro es el PEOR parecido del mapa: basta una zona que no
+ *      se parezca a ninguna placa vacía (donde está el objeto) para bajarla.
+ *      Si llega al umbral → «vacío». Si no, decide la red (orgánico / inorgánico)
+ *      sin tocar sus probabilidades.
+ *
+ * Por qué por zonas y no con el promedio global (la capa antes del clasificador):
+ * medido con 153 fotos reales de la placa vacía y 600 objetos de TrashNet pegados
+ * sobre esas fotos, el promedio global reconocía solo el 50 % de las placas vacías
+ * con 1 % de objetos confundidos; por zonas, el 92 %. Las sombras cambian el
+ * promedio global casi tanto como un objeto; por zonas, una sombra sigue
+ * pareciéndose a zonas con sombra del banco.
  *
  * Este archivo es código puro (sin TF.js ni DOM) para poder probarlo con `npm test`.
  */
 import type { Probabilidades } from "./clases";
 
 /**
- * ★ EL UMBRAL. Similitud coseno mínima (0…1) con alguna referencia para decir «vacío».
+ * ★ EL UMBRAL. Similitud mínima (0…1) que debe tener la zona menos parecida del
+ * cuadro con alguna zona de las referencias para decir «vacío».
  * Súbelo si objetos reales salen como «vacío»; bájalo si la placa vacía no se reconoce.
  * Calíbralo en /calibrar?debug=1 con fotos de la placa vacía y con objetos.
+ *
+ * Medido (validación cruzada por bloques de tiempo, placas sin manos):
+ *   0.82 → 96 % de vacías reconocidas, 6.2 % de objetos tomados por vacío
+ *   0.84 → 94 %, 3.2 %
+ *   0.85 → 93 %, 2 %     ← elegido
+ *   0.86 → 92 %, 1.0 %
+ *   0.88 → 86 %, 0.2 %
+ * Los objetos eran de TrashNet pegados sobre las fotos (sin sombra real): con
+ * objetos reales, mide de nuevo en /calibrar.
  */
 export const UMBRAL_SIMILITUD_VACIO = 0.85;
+
+/**
+ * Capa de MobileNetV2 de la que salen las huellas por zona (6×6×192 con entrada
+ * de 96). Se busca por nombre en el modelo.
+ */
+export const CAPA_PARCHES = "block_13_expand_relu";
 
 /** Carpeta pública con las fotos de la placa vacía (se suelta ahí cualquier .jpg/.png/.webp). */
 export const CARPETA_REFERENCIAS = "/vacio_refs/";
@@ -38,8 +64,10 @@ export const AUMENTAR_SI_HAY_MENOS_DE = 8;
 export type ClaseFinal = "vacio" | "organico" | "inorganico";
 
 export interface InfoVacio {
-  /** Mayor similitud coseno con las referencias (−1…1), o null si no hay referencias cargadas. */
+  /** Similitud de la zona menos parecida (−1…1), o null si no hay referencias cargadas. */
   similitud: number | null;
+  /** Parecido de cada zona (fila por fila, lado×lado), o null. Para ver dónde está lo «raro». */
+  mapa: number[] | null;
   /** Umbral con el que se decidió. */
   umbral: number;
   /** true si la similitud llegó al umbral. */
@@ -64,26 +92,45 @@ export function punto(a: ArrayLike<number>, b: ArrayLike<number>): number {
   return s;
 }
 
-/** Mayor similitud coseno entre `huella` (normalizada) y las referencias (normalizadas). null si no hay referencias. */
-export function similitudMaxima(huella: ArrayLike<number>, referencias: readonly ArrayLike<number>[]): number | null {
-  if (!referencias.length) return null;
-  let mejor = -Infinity;
-  for (const r of referencias) mejor = Math.max(mejor, punto(huella, r));
-  return mejor;
+/**
+ * Mapa de parecidos por zona: para cada zona del cuadro, la mayor similitud coseno
+ * con cualquier zona del banco. Versión de referencia en JS puro (la demo hace lo
+ * mismo en la GPU con tf.matMul). `zonas` y `banco` vienen aplanados, C números por zona.
+ */
+export function mapaDeParecidos(zonas: ArrayLike<number>, banco: ArrayLike<number>, C: number): number[] {
+  const nz = Math.floor(zonas.length / C);
+  const nb = Math.floor(banco.length / C);
+  const mapa: number[] = [];
+  for (let i = 0; i < nz; i++) {
+    let mejor = -Infinity;
+    for (let j = 0; j < nb; j++) {
+      let s = 0;
+      for (let k = 0; k < C; k++) s += zonas[i * C + k] * banco[j * C + k];
+      if (s > mejor) mejor = s;
+    }
+    mapa.push(mejor);
+  }
+  return mapa;
+}
+
+/** Similitud del cuadro: la de su zona menos parecida. null sin mapa. */
+export function similitudDeMapa(mapa: readonly number[] | null): number | null {
+  return mapa && mapa.length ? Math.min(...mapa) : null;
 }
 
 /**
- * Combina la similitud con la predicción de la red.
+ * Combina el mapa de parecidos con la predicción de la red.
  *  · Vacío: las probabilidades pasan a [0, 0, 1] y la puntuación es la similitud.
  *  · No vacío: las probabilidades de la red se devuelven tal cual (comportamiento de siempre).
  */
 export function combinar(
   probsRed: Probabilidades,
-  similitud: number | null,
+  mapa: readonly number[] | null,
   umbral = UMBRAL_SIMILITUD_VACIO,
 ): { clase: ClaseFinal; puntuacion: number; probs: Probabilidades; vacio: InfoVacio } {
+  const similitud = similitudDeMapa(mapa);
   const esVacio = similitud != null && similitud >= umbral;
-  const vacio: InfoVacio = { similitud, umbral, esVacio };
+  const vacio: InfoVacio = { similitud, mapa: mapa ? [...mapa] : null, umbral, esVacio };
   if (esVacio) return { clase: "vacio", puntuacion: similitud, probs: [0, 0, 1], vacio };
 
   // Sin coincidencia: la red decide entre sus salidas, igual que antes.
