@@ -1,18 +1,15 @@
 /**
- * referencias-vacio.ts · carga las fotos de la placa vacía y calcula sus huellas.
+ * referencias-vacio.ts · carga las fotos de la placa vacía.
  *
  * 1. Pide /vacio_refs.json (la lista de public/vacio_refs/, hecha al compilar).
  * 2. Carga cada foto, la recorta al cuadrado central y la reduce a la entrada de la red.
  * 3. Si hay pocas fotos, cada una se multiplica con aumentos ligeros (ver AUMENTOS).
- * 4. La función `huella` (en modelo.ts) convierte cada imagen en un vector de 1280
- *    números normalizado; esos vectores son las referencias. Viven en memoria: son
- *    unos pocos KB y se calculan en milisegundos, así que no vale la pena IndexedDB.
+ * modelo.ts convierte después todos los lienzos, por lotes, en el banco de huellas
+ * por zona (vive en la GPU; se calcula en segundos al cargar, sin IndexedDB).
  */
 import { AUMENTAR_SI_HAY_MENOS_DE, CARPETA_REFERENCIAS, RUTA_LISTA_REFERENCIAS } from "./vacio";
 
 export interface ReferenciasVacio {
-  /** Huellas normalizadas, una por imagen (original o aumentada). */
-  huellas: Float32Array[];
   /** Nombres de las fotos que se cargaron bien. */
   fotos: string[];
   /** Fotos que no se pudieron cargar. */
@@ -144,30 +141,29 @@ export function variantes(base: HTMLCanvasElement, conAumentos: boolean): HTMLCa
   return conAumentos ? AUMENTOS.map((a) => aumentar(base, a)) : [base];
 }
 
-/**
- * Carga todas las referencias y calcula sus huellas con `huella` (la red ya cargada).
- * Nunca lanza: sin fotos, devuelve cero huellas y la clase «vacío» queda en manos de la red.
- */
-export async function cargarReferencias(
-  tam: number,
-  huella: (c: HTMLCanvasElement) => Promise<Float32Array>,
-): Promise<ReferenciasVacio> {
+/** Carga todas las fotos de referencia como lienzos tam×tam (con aumentos si son pocas). Nunca lanza. */
+export async function cargarReferencias(tam: number): Promise<ReferenciasVacio> {
   const archivos = await listarReferencias();
   const fotos: string[] = [];
   const fallidas: string[] = [];
-  const bases: HTMLCanvasElement[] = [];
-  for (const a of archivos) {
-    try {
-      const img = await cargarImagen(CARPETA_REFERENCIAS + encodeURIComponent(a));
-      bases.push(recorteCentral(img, tam));
-      fotos.push(a);
-    } catch {
-      fallidas.push(a);
-    }
-  }
-  const aumentadas = bases.length > 0 && bases.length < AUMENTAR_SI_HAY_MENOS_DE;
-  const lienzos = bases.flatMap((b) => variantes(b, aumentadas));
-  const huellas: Float32Array[] = [];
-  for (const l of lienzos) huellas.push(await huella(l));
-  return { huellas, fotos, fallidas, aumentadas, lienzos };
+  // En paralelo: con muchas fotos, una por una tardaría.
+  const bases = await Promise.all(
+    archivos.map(async (a) => {
+      try {
+        return recorteCentral(await cargarImagen(CARPETA_REFERENCIAS + encodeURIComponent(a)), tam);
+      } catch {
+        return null;
+      }
+    }),
+  );
+  const buenas: HTMLCanvasElement[] = [];
+  bases.forEach((b, i) => {
+    if (b) {
+      buenas.push(b);
+      fotos.push(archivos[i]);
+    } else fallidas.push(archivos[i]);
+  });
+  const aumentadas = buenas.length > 0 && buenas.length < AUMENTAR_SI_HAY_MENOS_DE;
+  const lienzos = buenas.flatMap((b) => variantes(b, aumentadas));
+  return { fotos, fallidas, aumentadas, lienzos };
 }

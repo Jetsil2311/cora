@@ -178,7 +178,10 @@ export function BarraParecidoVacio({ info }: { info: InfoVacio }) {
         />
       </div>
       <p className="mt-2 text-xs text-ink-soft">
-        {info.esVacio ? "Llega al umbral: cuenta como vacío." : "Debajo del umbral: decide la red."} Umbral{" "}
+        {info.esVacio
+          ? "Todas las zonas se parecen a la placa vacía."
+          : "Alguna zona no se parece a la placa vacía: decide la red."}{" "}
+        Umbral{" "}
         <span className="font-mono tabular-nums">{info.umbral.toFixed(2)}</span>
       </p>
     </div>
