@@ -18,6 +18,7 @@ import { ArduinoSerial, serialSoportado, type EstadoConexion } from "./serial";
 import { PlacaVirtual } from "./simulador";
 import { probabilidadesSinteticas, type Escena } from "./sintetico";
 import { TAMANO_ENTRADA } from "./sitio";
+import type { InfoVacio } from "./vacio";
 import { useCamara, useRecorte } from "./usar-camara";
 import { useAlmacen, useDelNavegador } from "./usar-persistido";
 
@@ -67,6 +68,8 @@ export function useDemo() {
   /** Última lectura, para animaciones que corren fuera de React. */
   const probsRef = useRef<Probabilidades | null>(null);
   const [ms, setMs] = useState<number | null>(null);
+  /** Parecido del último cuadro con las fotos de la placa vacía (null sin red o sin referencias). */
+  const [vacio, setVacio] = useState<InfoVacio | null>(null);
   const [cuadrosPorSegundo, setCuadrosPorSegundo] = useState<number | null>(null);
   /** Últimas lecturas, de la más vieja a la más nueva. */
   const [serie, setSerie] = useState<Probabilidades[]>([]);
@@ -217,6 +220,7 @@ export function useDemo() {
       const vista = vistaRef.current ?? (lienzoInterno.current ??= document.createElement("canvas"));
       let p: Probabilidades | null = null;
       let latencia: number | null = null;
+      let infoVacio: InfoVacio | null = null;
       try {
         if (entradaRef.current === "red") {
           const c = clasificadorRef.current;
@@ -224,6 +228,7 @@ export function useDemo() {
             const r = await c.clasificar(vista);
             p = r.probs;
             latencia = r.ms;
+            infoVacio = r.vacio;
           }
         } else {
           if (video) dibujarRecorte(video, leerRecorte(), vista, TAMANO_ENTRADA);
@@ -253,6 +258,7 @@ export function useDemo() {
         previo = null;
       }
       setMs(latencia);
+      setVacio(infoVacio);
       setInst(decisor.instantanea());
       temporizador = setTimeout(vuelta, Math.max(0, PERIODO_MS - (performance.now() - t0)));
     };
@@ -357,6 +363,7 @@ export function useDemo() {
     probsRef,
     serie,
     ms,
+    vacio,
     cuadrosPorSegundo,
     cicloOcupado,
     reiniciarCiclo,

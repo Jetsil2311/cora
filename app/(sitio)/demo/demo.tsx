@@ -128,7 +128,7 @@ export function Demo() {
         <Placa className="lg:col-span-5" aria-labelledby="t-resultado">
           <CabeceraTarjeta id="t-resultado" icono={<Target {...ICONO} />} titulo="Resultado" />
           <div className="mt-5 grid grid-cols-[minmax(0,1fr)_auto] items-start gap-5">
-            <PantallaDecision inst={d.inst} probs={d.probs} ms={d.ms} simulada={simulada} />
+            <PantallaDecision inst={d.inst} probs={d.probs} ms={d.ms} simulada={simulada} vacio={d.vacio} />
             <figure className="flex flex-col items-center gap-2">
               <canvas
                 ref={vistaRef}
@@ -148,7 +148,7 @@ export function Demo() {
           </div>
           <div className="mt-6 border-t border-line pt-5">
             <h3 className="mb-4 text-sm font-medium text-ink">Probabilidad por clase</h3>
-            <BarrasConfianza probs={d.probs} umbral={d.umbral} />
+            <BarrasConfianza probs={d.probs} umbral={d.umbral} vacio={d.vacio} />
           </div>
         </Placa>
 
